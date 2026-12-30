@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slideways</title>
+<meta name="claude:search" content="A 3D ice racing game in the style of the Trophée Andros: four-wheel-drive, four-wheel-steer cars sliding between snow walls on short alpine circuits, one point-to-point run of 14 km down a mountain at up to 350 km/h, and a dry street circuit through Jabalia refugee camp in Gaza as it stood in 2022. Pick one of five cars, studs or slick tyres, a set of gears and one of nine tracks, from glare ice and packed snow to slush, mud, gravel, asphalt, sand and water, among them the old town of Bielsko-Biała at golden hour, drive from a cockpit with working dials, and race, qualify or practise against a ghost. Supports keyboard, gamepad, touch, and steering wheels with pedals.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/game.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="3D view of the race"></canvas>
+
+<div id="boot"><h1>Slideways</h1><div class="bar"><i id="bootbar"></i></div><p id="bootmsg">Fetching the 3D engine</p></div>
+
+<main id="menu" hidden>
+  <section class="slab">
+    <header><h1>Slideways</h1><nav><button id="openset">Settings</button><button id="openctl" aria-label="Controls and wheels">Controls</button></nav></header>
+    <div class="seg" id="modes" role="radiogroup" aria-label="Session"></div>
+    <p class="note" id="modenote"></p>
+    <h2>Track <small id="tracknote"></small></h2><div id="tracks" class="rows tiles"></div>
+    <h2>Car <button id="opentyres" aria-haspopup="dialog"></button><button id="opengears" aria-haspopup="dialog"></button></h2><div id="cars" class="rows"></div>
+    <button id="drive" class="go">Drive</button>
+  </section>
+  <aside id="spec"></aside>
+</main>
+
+<div id="hud" hidden>
+  <div class="tl"><b id="h-pos"></b><span id="h-lap" class="num"></span></div>
+  <div id="h-sec"></div>
+  <div class="tr"><span id="h-time" class="num"></span><small id="h-last"></small><small id="h-best"></small></div>
+  <ol id="h-order"></ol>
+  <canvas id="h-map" width="360" height="300"></canvas>
+  <div class="slide" id="h-slide">
+    <svg viewBox="-70 -64 140 128" width="140" height="128" aria-hidden="true">
+      <path d="M-54 18A57 57 0 1 1 54 18" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="5"/>
+      <path id="s-arc" fill="none" stroke="#ff4a22" stroke-width="5"/>
+      <g id="s-car"><rect x="-15" y="-29" width="30" height="58" rx="9" fill="#fff" fill-opacity=".92"/><path d="M-10 -9Q0 -14 10 -9L8 1H-8Z" fill="#14161a"/><rect x="-9" y="13" width="18" height="6" rx="2" fill="#14161a"/>
+        <g id="w0"><rect x="-3" y="-8" width="6" height="16" rx="2" fill="#14161a" stroke="#fff" stroke-width="1"/></g><g id="w1"><rect x="-3" y="-8" width="6" height="16" rx="2" fill="#14161a" stroke="#fff" stroke-width="1"/></g><g id="w2"><rect x="-3" y="-8" width="6" height="16" rx="2" fill="#ff4a22" stroke="#fff" stroke-width="1"/></g><g id="w3"><rect x="-3" y="-8" width="6" height="16" rx="2" fill="#ff4a22" stroke="#fff" stroke-width="1"/></g></g>
+      <path d="M0 -62L6 -50H-6Z" fill="#ff4a22"/>
+    </svg><strong id="s-deg" class="num">0°</strong>
+  </div>
+  <div id="h-dmg" hidden><svg viewBox="-24 -42 48 84" width="48" height="84" aria-hidden="true"><g stroke="#0b1a2a" stroke-width="1.2">
+      <path id="z0" d="M-9 -40Q0 -42 9 -40L8 -26H-8Z"/><path id="z1" d="M-9 -40Q-18 -38 -19 -28L-20 -13H-10L-8 -26Z"/><path id="z2" d="M-20 -13H-10L-10 14H-20Z"/><path id="z3" d="M-20 14H-10L-8 27L-9 40Q-17 39 -18 30Z"/>
+      <path id="z4" d="M-8 27H8L9 40Q0 41.500 -9 40Z"/><path id="z5" d="M20 14H10L8 27L9 40Q17 39 18 30Z"/><path id="z6" d="M20 -13H10L10 14H20Z"/><path id="z7" d="M9 -40Q18 -38 19 -28L20 -13H10L8 -26Z"/></g><path d="M-8 -11Q0 -14 8 -11L7 -3H-7ZM-7 12H7L8 -1H-8Z" fill="#0b1a2a" fill-opacity=".75"/></svg><div><b id="d-pc"></b><span id="d-say"></span></div></div>
+  <div class="speed" id="h-speed"><div class="rev"><i id="h-rev"></i></div><b id="h-gear"></b><span class="num" id="h-kmh"></span><small id="h-unit">km/h</small></div>
+  <div id="h-msg" role="status"></div>
+  <div id="h-lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="h-cam"></div>
+</div>
+
+<div id="touch" hidden><div id="t-steer"><i></i></div><div id="t-brake">Brake</div><div id="t-hand">Handbrake</div><div id="t-gas">Throttle</div><button id="t-cam">View</button><button id="t-pause">Pause</button></div>
+
+<div id="replay" hidden>
+  <div id="rp-bug"><b>Replay</b><span id="rp-lap"></span><em id="rp-rate"></em></div>
+  <ol id="rp-order"></ol>
+  <div id="rp-plate"></div>
+  <div id="rp-bar" role="toolbar" aria-label="Replay controls"></div>
+</div>
+
+<dialog id="pause"><h2>Paused</h2><button class="go" data-a="resume">Resume</button><button data-a="replay" id="p-replay">Watch replay</button><button data-a="restart">Restart session</button><button data-a="settings">Settings</button><button data-a="controls">Controls and wheels</button><button data-a="menu">Leave to menu</button></dialog>
+<dialog id="results"><h2 id="r-title"></h2><p id="r-sub"></p><div class="scroll"><table><thead><tr id="r-head"></tr></thead><tbody id="r-body"></tbody></table></div><div class="btns"><button class="go" id="r-next">Continue</button><button id="r-more" hidden>Second heat</button><button id="r-replay">Watch replay</button><button id="r-menu">Menu</button></div></dialog>
+<dialog id="gears"><h2>Gears</h2><p id="g-for"></p><div class="seg" id="g-sets" role="radiogroup" aria-label="Gear set"></div><div id="g-chart"></div><p class="note" id="g-note"></p><div class="btns"><button class="go" data-close>Done</button></div></dialog>
+<dialog id="tyres"><h2>Tyres</h2><p id="t-for"></p><div class="seg" id="t-sets" role="radiogroup" aria-label="Tyres"></div><div id="t-chart"></div><p class="note" id="t-note"></p><div class="btns"><button class="go" data-close>Done</button></div></dialog>
+<dialog id="settings"><h2>Settings</h2><div id="setbody"></div><div class="btns"><button class="go" data-close>Done</button></div></dialog>
+<dialog id="controls"><h2>Controls</h2><div id="ctlbody"></div><div class="btns"><button class="go" data-close>Done</button></div></dialog>
+<div id="fail" hidden></div>
+<script>addEventListener('error',e=>{const f=document.getElementById('fail');if(document.getElementById('boot').hidden)return;f.hidden=false;f.textContent='The game could not start: '+(e.message||'a file did not load')+'. It needs WebGL 2 and access to cdn.jsdelivr.net.'},true)</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
