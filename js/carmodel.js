@@ -156,7 +156,7 @@ export function sharedMats(env) {
 
 export class CarModel {
   constructor(spec, livery, M, env, night, slick) {
-    this.slick = !!slick; // what is on the wheels, see tyres.js
+    this.slick = +slick || 0; // what is on the wheels: 0 studs, 1 slicks, 2 rain tyres
     const S = this.shape = SHAPES[spec.shape], paint = livery.paint, wb = spec.wheelbase; this.spec = spec; this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body);
     this.zc = (spec.wheelbase * (1 - spec.frontWeight) - spec.wheelbase * spec.frontWeight) / 2; // body midpoint ahead of the CG
     const inner = this.inner = new THREE.Group(); inner.position.z = this.zc; this.body.add(inner); const own0 = !!SKINS[spec.shape], flakes = own0 ? '*smoothstep(.01,.10,dot(diffuseColor.rgb,vec3(.33)))' : '', oQ = own0 ? '(oP*mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6))' : 'oP'; // turned, so that the grid of the noise never lies along a panel
@@ -217,7 +217,7 @@ export class CarModel {
     if (spec.pipes) { const f = this.flame = new Flame(spec.pipes, spec.engine.kind === 'turbo' ? 1.25 : 1), g = new THREE.Group(); inner.add(f.mesh); g.position.z = this.zc; g.add(f.glow); this.root.add(g); }
     // wheels
     const wheels = own ? null : this.slick ? [0, 1].map((b) => (RIMS[spec.shape + b] ||= wheelMeshes(spec.shape, WIDE[b].w))) : [0, 1].map(() => (RIMS[spec.shape] ||= wheelMeshes(spec.shape))), rim = new THREE.MeshPhysicalMaterial({ color: paint.rim, roughness: 0.35, metalness: 0.25, clearcoat: 0.7, envMapIntensity: env }); this.wheels = [];
-    for (let i = 0; i < 4; i++) { const hub = new THREE.Group(), spin = new THREE.Group(), l = i % 2 === 0, back = i >> 1, out = stance(spec, this.slick, back) * (l ? 1 : -1); if (own) { this.wheels.push(own.wheel(hub, spin, l, back)); hub.position.set(out, TYRE.r, 0); this.root.add(hub); continue; } const W = wheels[back], sk = this.slick ? slicks(M, env, back) : null, t = new THREE.Mesh(sk ? sk.near : W.tyre, sk ? sk.mat : M.tyre), r = new THREE.Mesh(W.rim, rim), s = sk ? new THREE.Group() : new THREE.Mesh(W.studs, M.stud), d = new THREE.Mesh(W.disc, M.disc); t.castShadow = r.castShadow = true; for (const o of [r, d]) if (!l) o.rotation.y = Math.PI; spin.add(t, r, s, d); hub.add(spin); hub.position.set(out, TYRE.r, 0); this.root.add(hub); this.wheels.push({ hub, spin }); }
+    for (let i = 0; i < 4; i++) { const hub = new THREE.Group(), spin = new THREE.Group(), l = i % 2 === 0, back = i >> 1, out = stance(spec, this.slick, back) * (l ? 1 : -1); if (own) { this.wheels.push(own.wheel(hub, spin, l, back)); hub.position.set(out, TYRE.r, 0); this.root.add(hub); continue; } const W = wheels[back], sk = this.slick ? slicks(M, env, back, this.slick) : null, t = new THREE.Mesh(sk ? sk.near : W.tyre, sk ? sk.mat : M.tyre), r = new THREE.Mesh(W.rim, rim), s = sk ? new THREE.Group() : new THREE.Mesh(W.studs, M.stud), d = new THREE.Mesh(W.disc, M.disc); t.castShadow = r.castShadow = true; for (const o of [r, d]) if (!l) o.rotation.y = Math.PI; spin.add(t, r, s, d); hub.add(spin); hub.position.set(out, TYRE.r, 0); this.root.add(hub); this.wheels.push({ hub, spin }); }
   }
   #wing(foil, plates, o) { const f0 = foil.length, p0 = plates.length;
     const sh = new THREE.Shape(); sh.moveTo(-o.c / 2, 0.02); sh.bezierCurveTo(-o.c * .2, 0.0, o.c * .3, -0.015, o.c / 2, 0.012); sh.bezierCurveTo(o.c * .52, 0.035, o.c * .2, 0.05, -o.c / 2, 0.028);

@@ -169,4 +169,21 @@ export const TRACKS = [
     ground: [[0, 45.1, 'asphalt'], [45.1, 206.6, 'paver'], [206.6, 220.6, 'grit'], [220.6, 238.5, 'paver'], [238.5, 300, 'asphalt']],
     look: { sky: 'levant', sun: [-0.52, 0.60, 0.61], trees: 0, snowfall: 0, props: 'street' },
   },
+  {
+    // A made-up city some decades from now. Two of the ways in and out of the river are ramps down its sloping side, as the real ones in Los Angeles have for the cleaners' lorries.
+    id: 'neon', name: 'Canal Néon', place: 'A city that does not exist yet', time: 'Night, rain',
+    blurb: 'Neon in the rain. Over the bridge, down a ramp into a concrete river, up through the night market, back into the river and home between the towers.',
+    halfWidth: 6, seed: 83, startOffset: 0, even: 900, street: true, film: true, tyres: 'rain', gears: 180, fast: 60, heat: 0, world: 'neon',
+    pts: [
+      [-78, 104, 0, 7], [-78, 60, 0, 7], [-78, 10, 0, 7], [-78, -40, 0, 7], [-78, -90, 0, 7], [-78, -140, 0, 7], [-77, -186, 0, 7], [-70, -222, 0, 7], [-48, -246, 0, 6.4],
+      [-14, -254, 0, 6], [24, -255, 0, 6], [58, -252, 0, 6.6], [84, -236, 0, 6.8], [92, -206, 0, 6.6], [80, -174, 0, 6.2], [58, -144, 0, 6.2],
+      [38, -112, -0.4, 6.2], [22, -76, -3.4, 6.6], [10, -40, -6.5, 8], [4, 0, -6.5, 9], [-3, 40, -6.5, 9], [-5, 84, -6.5, 9], [0, 126, -6.5, 8.4],
+      [10, 162, -5.6, 7], [25, 196, -2.4, 6.4], [42, 228, 0, 6.2], [66, 252, 0, 6], [98, 262, 0, 6], [124, 280, 0, 6], [132, 312, 0, 6], [120, 344, 0, 6],
+      [92, 366, 0, 6], [58, 380, 0, 6], [24, 390, 0, 6], [-8, 400, -0.3, 6.2], [-42, 410, -3.2, 6.6], [-78, 416, -6.3, 8], [-114, 424, -6.5, 9], [-152, 436, -6.5, 9], [-190, 440, -6.5, 8.4],
+      [-224, 432, -5.2, 7], [-256, 416, -2.0, 6.4], [-284, 394, 0, 6], [-298, 362, 0, 5.6], [-286, 330, 0, 5.4], [-258, 312, 0, 5.2], [-236, 290, 0, 5.2], [-230, 258, 0, 5.2],
+      [-214, 230, 0, 5.2], [-184, 218, 0, 5.2], [-152, 220, 0, 5.4], [-120, 220, 0, 6], [-92, 204, 0, 6.6], [-79, 176, 0, 7], [-78, 140, 0, 7],
+    ],
+    ground: [[0, 17, 'soaked'], [17, 23.6, 'basin'], [23.6, 35, 'soaked'], [35, 40.6, 'basin'], [40.6, 55, 'soaked']],
+    look: { sky: 'neon', sun: [0.35, 0.86, 0.37], trees: 0, snowfall: 0, props: 'neon' },
+  },
 ];

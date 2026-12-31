@@ -89,6 +89,18 @@ export class Cockpit {
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }` }); const o = this.mudGlass = add(ws(0, 0.88, 28), m); o.renderOrder = 5.5; o.position.z = 0.003; o.visible = false; }
+    { // rain on the glass: beads that gather again behind the blade, and run down where it never reaches
+      const U = this.beads = { uT: { value: 0 }, uW: { value: 0 }, uOn: { value: 0 }, uP: this.muck.uP, uUp: this.muck.uUp, uL: this.muck.uL, uC: { value: new THREE.Color(0.3, 0.3, 0.4) } };
+      const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec3 oP;void main(){oP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float uT,uW,uOn,uL;uniform vec3 uP[2],uUp,uC;varying vec3 oP;
+        vec3 h3(vec2 c){return fract(sin(vec3(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3)),dot(c,vec2(419.2,371.9))))*43758.5);}
+        vec3 bead(vec2 p,float n,float keep,float slot){vec2 q=p*n,c=floor(q);vec3 h=h3(c+slot*17.3);if(h.z>keep)return vec3(0.);vec2 e=q-c-.28-.44*h.xy;float r=(.10+.20*h.x*h.y)*min(1.,.5+(keep-h.z)*3.);e.y*=.85;float l=length(e)/r;return l<1.?vec3(e/r,smoothstep(1.,.75,l)):vec3(0.);}
+        void main(){vec2 p=vec2(oP.x,dot(oP-uP[0],uUp));float age=9.;for(int i=0;i<2;i++){vec3 d=oP-uP[i];float y=dot(d,uUp),r=length(vec2(d.x,y)),a=-atan(d.x,y),f=step(uL*.33,r)*step(r,uL*.95)*step(-1.42,a)*step(a,.73);if(f>.5){float ph=acos(clamp(1.-2.*(a+1.42)/2.15,-1.,1.));age=min(age,min(mod(uW-ph,6.2832),mod(uW+ph,6.2832))/2.6);}}
+          float k=min(1.,age*.42)*uOn,slot=floor(uW/6.2832);if(age>8.)slot=floor(uT*.13+h3(floor(p*22.)).x);vec3 b=bead(p,34.,k*.62,slot),s=bead(p+4.1,78.,k*.70,slot);if(s.z>b.z)b=s;
+          if(age>8.){float x=p.x*9.,c=floor(x);vec3 h=h3(vec2(c,7.));float w=(x-c-.5-.25*sin(p.y*22.+h.y*6.)*.6)*4.,run=fract(p.y*1.4+uT*(.10+.16*h.x)+h.z);float t=smoothstep(1.,.2,abs(w))*smoothstep(0.,.08,run)*smoothstep(.55,.1,run)*step(.45,h.y);if(t*.7>b.z)b=vec3(w*.5,.2,t*.7*uOn);}
+          if(b.z<.02)discard;float lo=smoothstep(.5,-.8,b.y),gl=smoothstep(.42,.12,length(b.xy-vec2(-.25,.38)));vec3 col=uC*(.10+.75*lo*lo)+uC*gl*1.7;gl_FragColor=vec4(col,b.z*(.34+.30*lo+.3*gl));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }` }); const o = this.rainGlass = add(ws(0, 0.88, 28), m); o.renderOrder = 5.6; o.position.z = 0.004; o.visible = false; }
     { const m = this.mirror = new THREE.Group(); m.position.set(0.02, yRoof - 0.105, zw - 0.02); add(box(0.27, 0.075, 0.018, 0, 0, 0, 0.008), rubber, m); this.mirrorGlass = add(new THREE.PlaneGeometry(0.255, 0.062).rotateY(Math.PI).translate(0, 0, -0.0102), new THREE.MeshStandardMaterial({ color: '#c6d2de', roughness: 0.05, metalness: 1, envMapIntensity: env * 1.1 }), m); m.lookAt(eye.x * 0.55, eye.y, eye.z - 3); m.rotateY(Math.PI); add(box(0.012, 0.05, 0.012, 0, 0.05, 0.0), rubber, m); g.add(m); }
     g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; } });
   }
@@ -163,6 +175,7 @@ export class Cockpit {
     { const U = this.muck, k = (o.mud || 0) * dt; if (k > 0) { U.uOut.value = Math.min(0.75, U.uOut.value + k * (1 - U.uOut.value)); U.uIn.value = Math.min(0.75, U.uIn.value + k); } if (U.uIn.value > 0.26 && !(this.mw > 0)) this.mw = 4.8; if (this.mw > 0) this.mw -= dt; // thick enough to bother the driver: two sweeps
       this.mudGlass.visible = U.uOut.value > 0.004 || U.uSm.value > 0; if (o.wipe || this.mw > 0) { const q = ((this.wt || 0) + dt * 2.6) % 6.2832; if (q < Math.PI) U.uAt.value = -1.42 + (0.5 - Math.cos(q) * 0.5) * 2.15; else if (U.uAt.value > -5) { U.uSm.value = Math.min(1, U.uIn.value * 3); U.uIn.value = 0.02; U.uAt.value = -9; } } else U.uAt.value = -9; }
     if (o.wipe || this.mw > 0) { this.wt = (this.wt || 0) + dt * 2.6; this.wiperM.rotation.z = -1.42 + (0.5 - Math.cos(this.wt) * 0.5) * 2.15; } else { this.wt = 0; this.wiperM.rotation.z += (-1.42 - this.wiperM.rotation.z) * Math.min(1, dt * 6); } if (this.wiper2) this.wiper2.children[0].rotation.z = this.wiperM.rotation.z;
+    { const B = this.beads, k = o.rain ? 1 : 0; this.rainGlass.visible = k > 0; if (k) { B.uT.value += dt; B.uW.value = this.wt || 0; B.uOn.value = Math.min(1, B.uOn.value + dt * 0.8); B.uC.value.setRGB(0.10 + o.rain.r * 0.55, 0.11 + o.rain.g * 0.55, 0.15 + o.rain.b * 0.55); } }
   }
   // Drivers change gear one-handed and rest the hand on the lever between shifts; both hands go back for big angles.
   #reach(car, dt, ha) {

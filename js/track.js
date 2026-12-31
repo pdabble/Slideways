@@ -2,6 +2,7 @@
 // No rendering code in here so it can also run in Node (see tools/).
 import { Ground, layGround } from './ground.js';
 import { layRun, lineRun, nearest } from './run.js';
+import { pools } from './neon-map.js';
 
 export const BERM_H = 1.05;          // snow wall height, m
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -42,6 +43,7 @@ export class Track {
     if (def.run) { layRun(this, def); layGround(this, def, this.sAt); lineRun(this); return; } // from a mountain top to the valley, not a lap (run.js)
     this.#sample(def);
     this.#line();
+    if (def.film) pools(this); // where the rain stands
   }
 
   #sample(def) {

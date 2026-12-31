@@ -2,13 +2,13 @@
 // Axes: yaw 0 faces +Z, +X is the car's LEFT, +Y up. Positive yaw rate turns left.
 // Per car: planar body (3 dof) + heave/pitch/roll on real springs (3) + four spinning wheels (4) + engine (1).
 import { TYRE, stance } from './cars-data.js';
-import { WADE, SLICK } from './ground.js';
+import { WADE, SETS, SORT, afloat } from './ground.js';
 import { SnowBank } from './snowbank.js';
 import { KIT } from './run.js';
 
 export const G = 9.81;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const RPM = 60 / (2 * Math.PI), ICE = { mu: 1, peak: 1, slide: 1, drag: 0 }, BARE = { ...SLICK.ice, drag: 0 }; // clean ice on studs, and on slicks
+const RPM = 60 / (2 * Math.PI), ICE = { mu: 1, peak: 1, slide: 1, drag: 0 }, BARE = SETS.map((s) => ({ ...s.ice, drag: 0 })); // clean ice on studs, and on every sort of tyre
 
 function lut(t, x) {
   if (x <= t[0][0]) return t[0][1];
@@ -24,7 +24,7 @@ export class Vehicle {
     this.spec = spec;
     this.camScale = opts.camScale ?? 1;   // 0 = rear steer off, 1 = standard cam, >1 aggressive
     this.gripScale = opts.gripScale ?? 1;
-    this.slick = opts.tyre === 'slicks'; this.give = 1; // what is on the wheels (tyres.js), and how far it can slip on this ground against studs on ice
+    this.slick = SORT[opts.tyre] || 0; this.give = 1; // what is on the wheels (tyres.js), and how far it can slip on this ground against studs on ice
     this.a = spec.wheelbase * (1 - spec.frontWeight); // CG to front axle
     this.b = spec.wheelbase * spec.frontWeight;       // CG to rear axle
     const t = stance(spec, this.slick, 0), tr = stance(spec, this.slick, 1);
@@ -193,17 +193,17 @@ export class Vehicle {
       const vl = px * cs + py * sn, vt = -px * sn + py * cs;
       const wr = w.w * T.r, den = Math.max(Math.abs(vl), Math.abs(wr) * 0.8, 2.2);
       const sx = (wr - vl) / den, st = -vt / Math.max(Math.abs(vl), 2.2, Math.abs(wr) * 0.45);
-      const pd = Math.abs(w.pr.d), gr = track.grip(w.pr.i, clamp(w.pr.d, -20, 20)), on = track.mix ? track.feel(w.pr.i, w.pr.d, (w.on ||= {}), this.slick) : this.slick ? BARE : ICE, wet = w.wet = track.wl ? track.depth(w.pr) : 0;
+      const pd = Math.abs(w.pr.d), gr = track.grip(w.pr.i, clamp(w.pr.d, -20, 20)), on = track.mix ? track.feel(w.pr.i, w.pr.d, (w.on ||= {}), this.slick) : this.slick ? BARE[this.slick] : ICE, wet = w.wet = track.wl ? track.depth(w.pr) : track.film ? track.film(w.x, w.z, w.pr) : 0;
       const pL = T.peakLong * on.peak, nx = sx / pL, ny = st / (T.peakLat * on.peak), rho = Math.hypot(nx, ny) + 1e-9, Sl = T.slide * on.slide;
       const g = rho < 1 ? 2 * rho / (1 + rho * rho) : Sl + (1 - Sl) * 2 * rho / (1 + rho * rho);
-      if (i === 0) this.give = on.peak; const mu = T.mu * this.gripScale * gr * on.mu * (this.slick ? 1 / (1 + 14 * wet) /* no grooves: they float up at once */ : 1 - 0.9 * Math.min(0.4, wet)) * (1 - 0.10 * (w.fz / this.fz0[i] - 1));
+      if (i === 0) this.give = on.peak; const mu = T.mu * this.gripScale * gr * on.mu * (track.film ? afloat(wet, Math.abs(vl), this.slick) : this.slick ? 1 / (1 + (this.slick > 1 ? 5 : 14) * wet) /* no grooves: they float up at once */ : 1 - 0.9 * Math.min(0.4, wet)) * (1 - 0.10 * (w.fz / this.fz0[i] - 1));
       const D = mu * w.fz * (D0 ? D0.grip[i] : 1), f = D * g / rho; most += D;
       let fl = f * nx, ft = f * ny;
       w.sx = sx; w.sy = st; w.sat = rho; w.slipV = Math.hypot(wr - vl, vt); w.fx = fl; w.fy = ft; w.off = pd - track.w[w.pr.i];
       // wheel spin, implicit in tyre stiffness so it is stable at 240 Hz
       const K = f / pL / den * T.r;
       let nw = w.w + dt * (tq[i] - fl * T.r) / (sub + dt * K * T.r);
-      const bt = (brk * sp.brake[i >> 1] * (this.slick && i > 1 ? REAR : 1) + (i > 1 ? hb * 1700 : 0)) * dt / sub + (ctl.hold ? 1e3 : 0);
+      const bt = (brk * sp.brake[i >> 1] * (i > 1 ? REAR[this.slick] : 1) + (i > 1 ? hb * 1700 : 0)) * dt / sub + (ctl.hold ? 1e3 : 0);
       nw = Math.abs(nw) <= bt ? 0 : nw - Math.sign(nw) * bt;
       w.w = nw;
       // loose snow at the edge drags
@@ -252,7 +252,7 @@ export class Vehicle {
     this.ax += (ax - this.ax) * kf; this.ay += (ay - this.ay) * kf;
   }
 }
-const REAR = 0.66; // slicks stop the car so hard that the back goes light, so the brake balance is wound forward for them
+const REAR = [1, 0.66, 0.78]; // slicks stop the car so hard that the back goes light, so the brake balance is wound forward for them, and half as far for rain tyres
 const FL_ = [0], FR_ = [1], RL_ = [2], RR_ = [3], F_ = [0, 1], R_ = [2, 3];
 const CORNER = [[1, 0.86], [1, -0.86], [-1, 0.9], [-1, -0.9], [0, 1], [0, -1]];
 

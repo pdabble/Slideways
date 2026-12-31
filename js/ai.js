@@ -15,7 +15,7 @@ const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI)
 export const NEAT = { near: 3.6, look: 0.34, kr: 0.30, lat: 0.90, brk: 0.74, acc: 0.85, from: 0.6 };
 
 export function speedProfile(track, grip = 1, tune = {}, slick = false) {
-  const { n, ds, lk } = track, M = new Float64Array(n), G0 = track.mix ? (slick ? track.s_mu : track.g_mu) : null, fast = track.def.fast, most = fast || 42; for (let i = 0; i < n; i++) M[i] = TYRE.mu * grip * (G0 ? Math.min(G0[i], G0[(i + 4) % n]) * (1 + 0.05 * track.soft[i]) : track.hold(i, slick)) * (track.wl && track.wl[i] > -1e3 ? 0.9 : 1);
+  const { n, ds, lk } = track, M = new Float64Array(n), G0 = track.mix ? (slick > 1 ? track.r_mu : slick ? track.s_mu : track.g_mu) : null, fast = track.def.fast, most = fast || 42; for (let i = 0; i < n; i++) M[i] = TYRE.mu * grip * (G0 ? Math.min(G0[i], G0[(i + 4) % n]) * (1 + 0.05 * track.soft[i]) : track.hold(i, slick)) * (track.wl && track.wl[i] > -1e3 ? 0.9 : 1) * (track.pool ? 1 - 0.30 * Math.min(1, track.pool[i] / 0.012) : 1);
   const latF = tune.lat ?? (slick ? NEAT.lat : 0.92), brkF = tune.brk ?? (slick ? NEAT.brk : 0.80), accF = tune.acc ?? 0.85;
   const v = new Float64Array(n), up = (i) => G * (track.py[(i + 3) % n] - track.py[(i + n - 3) % n]) / (6 * ds); // hills help or hurt
   for (let i = 0; i < n; i++) v[i] = Math.min(most, Math.sqrt(M[i] * latF * G / Math.max(Math.abs(lk[i]), fast ? 0.001 : 0.004)));
@@ -69,7 +69,7 @@ export class Driver {
   }
   update(dt, others) {
     const { car, track, ctl } = this, n = track.n; this.t += dt; if (track.open) return this.#run(dt, others);
-    const p = car.p, i = p.i ?? car.hint, spd = car.speed, slick = car.slick, here = track.hold(i, slick), neat = slick && here > NEAT.from, side = track.mix ? (slick ? track.s_side : track.side)[(i + Math.round(spd * 0.5 / track.ds)) % n] : 1, grip = TYRE.mu * G * here, flair = this.flair * side;
+    const p = car.p, i = p.i ?? car.hint, spd = car.speed, slick = car.slick, here = track.hold(i, slick), neat = slick && here > NEAT.from, side = track.mix ? (slick > 1 ? track.r_side : slick ? track.s_side : track.side)[(i + Math.round(spd * 0.5 / track.ds)) % n] : 1, grip = TYRE.mu * G * here, flair = this.flair * side;
     // --- room for others
     let want = 0, lift = 1;
     if (others) for (const o of others) {
