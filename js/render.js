@@ -19,6 +19,8 @@ export const FOG = {
 // Light that catches the edge of cars, gloves and spectators from the floodlights. The sun's share is worked out in the shader.
 export const RIM = { x: 0, y: 0, z: 0 };
 export const OPEN = { x: 1, y: 0 }; // x: how much of the sky the cars can see; between houses it is less
+// light added on top of the picture. Unlike AdditiveBlending it leaves alpha alone, where the ground keeps its smoothness for the reflections
+export const GLOWS = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 export const LAMP = { x: 0, y: 0, z: 0 }; // street light falling on the cars right now; the town changes it as you drive
 // How high the shadows of a town reach (shade.js). A: towards the sun, and the map's corner; B: scale, slope of the light, and how far in front of itself a wall looks (metres; 0: no map in use).
 // The map must not call itself a texture, or three would copy it per material; as a plain thing it is shared, so one change reaches them all.

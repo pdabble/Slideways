@@ -2,7 +2,7 @@
 // trees, rocks and ice in run-nature.js. Things are made in pieces that belong to one stretch of the run, so only what can be seen is drawn.
 import * as THREE from 'three';
 import * as TX from './textures.js';
-import { detail } from './render.js';
+import { detail, GLOWS } from './render.js';
 import { crowdOf } from './world.js';
 import { forest, towers, boulders, planTunnel, tunnel, arch, settle } from './run-nature.js';
 import { planVillage, viaduct, village } from './run-village.js';
@@ -107,7 +107,7 @@ export class Scenery {
     heads.lay(W, new THREE.MeshBasicMaterial({ color: new THREE.Color(5.2, 4.9, 4.3) }), i0, i1, { reach: 2400, cast: false, take: false }); this.halo(G, 16, 0.34, '#fff1d6', i0, i1); metal.lay(W, this.M.metal, i0, i1, { reach: 2000 }); snow.lay(W, this.M.snow, i0, i1, { reach: 2000 });
     for (let k = 0; k < 150; k++) { const s = k & 1 ? 1 : -1; this.stand(m - 150 + this.r() * 330, s * (this.w(m) + 2.9 + this.r() * 0.9)); } this.flags(Array.from({ length: 14 }, (_, k) => [m - 170 + (k >> 1) * 34, k & 1 ? 1 : -1, 3.6]), i0, i1);
   }
-  halo(L, size, op, color, a, b, reach = 2400) { const o = L[0], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L.flatMap((p) => [p[0] - o[0], p[1] - o[1], p[2] - o[2]]), 3)); g.computeBoundingSphere(); const m = new THREE.Points(g, new THREE.PointsMaterial({ map: this.dot ||= TX.softDot(128, 2.6), size, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color, opacity: op, fog: false })); m.position.set(...o); m.renderOrder = 5; return this.W.part(m, a, b, reach); }
+  halo(L, size, op, color, a, b, reach = 2400) { const o = L[0], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L.flatMap((p) => [p[0] - o[0], p[1] - o[1], p[2] - o[2]]), 3)); g.computeBoundingSphere(); const m = new THREE.Points(g, new THREE.PointsMaterial({ map: this.dot ||= TX.softDot(128, 2.6), size, transparent: true, depthWrite: false, ...GLOWS, color, opacity: op, fog: false })); m.position.set(...o); m.renderOrder = 5; return this.W.part(m, a, b, reach); }
   // thirty-two people on one picture
   #cards() {
     const c = TX.canvas(1024, 256), g = c.getContext('2d'), r = TX.rng(55), J = ['#b3202a', '#1d3f8f', '#d9a514', '#22262e', '#e9e7df', '#0e6b52', '#c75a1c', '#2a7fa3', '#5b6470', '#7d2440', '#e8e8ea', '#30343c'], H = ['#d0261c', '#f1f1ee', '#1a49c8', '#e2b007', '#2b2f3a', '#0e6b52'], pick = (a) => a[Math.floor(r() * a.length)]; g.clearRect(0, 0, 1024, 256);
