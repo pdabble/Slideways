@@ -29,7 +29,7 @@ class Kit {
 
 export class City {
   constructor(W) { this.W = W; this.t = W.track; this.kits = new Map(); this.rubber = []; this.r = TX.rng(W.track.def.seed); this.life = new Life(W, this); this.quay = []; }
-  kit(x, z, k) { const S = k === 'wall' ? 150 : 110, id = `${k},${Math.floor(x / S)},${Math.floor(z / S)}`; let q = this.kits.get(id); if (!q) this.kits.set(id, (q = new Kit())); return q; }
+  kit(x, z, k) { const W = this.W, out = x < W.x0 || z < W.z0 || x > W.x0 + W.nx || z > W.z0 + W.nz, S = out ? 700 : k === 'wall' ? 180 : k === 'sign' ? 150 : 120, id = `${k},${Math.floor(x / S)},${Math.floor(z / S)}${out ? ',o' : ''}`; let q = this.kits.get(id); if (!q) this.kits.set(id, (q = new Kit())); return q; }
   long(i) { return cell.long(i); }
   tyre(x, y, z, c) { this.rubber.push([x, y, z, c]); }
 
@@ -48,12 +48,12 @@ export class City {
     // everything behind them, and the towers beyond the edge of the map
     for (let z = W.z0 + 12; z < W.z0 + W.nz - 8; z += 13) for (let x = W.x0 + 12; x < W.x0 + W.nx - 8; x += 13) { const w = 13 + r() * 13, d = 13 + r() * 13, a = r() < 0.7 ? 0 : 0.5 + r(), F = frame(x + (r() - 0.5) * 7, 0, z + (r() - 0.5) * 7, Math.sin(a), Math.cos(a)); if (!this.#free(F, w, d)) continue; const h = 22 + r() * r() * 130; this.#take(F, w, d, h); this.#house(F, w, d, h, 0); }
     const b = t.bounds; for (let k = 0; k < 330; k++) { const a = r() * 6.283, R = 1 + r() * 1.25, x = b.cx + Math.cos(a) * ((b.maxX - b.minX) / 2 + 110) * R * 1.12, z = b.cz + Math.sin(a) * ((b.maxZ - b.minZ) / 2 + 105) * R * 1.12, q = river(x, z), w = 20 + r() * 26; if (Math.abs(q.v) < 58 || (x > W.x0 && x < W.x0 + W.nx && z > W.z0 && z < W.z0 + W.nz)) continue; this.#house(frame(x, 0, z, Math.sin(a), Math.cos(a)), w, w, 50 + r() * r() * 230, 0); }
-    this.#lamps(); this.#river(); this.life.plan();
+    this.#lamps(); this.#ramps(); this.#river(); this.life.plan();
   }
 
   // near: 1 on the lap, 2 on the quay, 0 somewhere behind
   #house(F, w, d, h, near) {
-    const r = this.r, M = this.kit(F.x, F.z, 'wall'), st = h > 60 ? pick(r, [1, 2, 2, 1]) : pick(r, [0, 0, 3, 1, 2]), seed = r() * 0.98, lit = [0.36, 0.30, 0.16, 0.42][st] * (0.6 + r() * 0.8), col = pick(r, [[0.105, 0.105, 0.120], [0.130, 0.115, 0.110], [0.085, 0.095, 0.115], [0.140, 0.130, 0.125], [0.095, 0.080, 0.085], [0.075, 0.095, 0.100]]), x0 = -w / 2, x1 = w / 2, G = near === 1 ? 4.5 : 0;
+    const r = this.r, M = this.kit(F.x, F.z, 'wall'), st = h > 60 ? pick(r, [1, 2, 2, 1]) : pick(r, [0, 0, 3, 1, 2]), seed = 0.01 + Math.floor(r() * 480) / 500, lit = [0.36, 0.30, 0.16, 0.42][st] * (0.6 + r() * 0.8), col = pick(r, [[0.105, 0.105, 0.120], [0.130, 0.115, 0.110], [0.085, 0.095, 0.115], [0.140, 0.130, 0.125], [0.095, 0.080, 0.085], [0.075, 0.095, 0.100]]), x0 = -w / 2, x1 = w / 2, G = near === 1 ? 4.5 : 0;
     const body = (u0, y0, o0, u1, y1, o1) => { M.ink(col, st + seed, lit, h); M.box(F, u0, y0, o0, u1, y1, o1, 'nflr', true); M.ink([0.03, 0.03, 0.036], 4.5, 0, h); M.box(F, u0, y1 - 0.01, o0, u1, y1, o1, 't'); };
     let top = [x0, x1, -d, 0]; if (h > 34 && r() < 0.75) { const y1 = 14 + r() * (h * 0.35), i = 1.4 + r() * 2.2; body(x0, 0, -d, x1, y1, 0); top = [x0 + i * r(), x1 - i * r(), -d + i * r(), -i]; if (h > 70 && r() < 0.7) { const y2 = lerp(y1, h, 0.55 + r() * 0.2), j = 1.2 + r() * 2; body(top[0], y1, top[2], top[1], y2, top[3]); top = [top[0] + j, top[1] - j, top[2] + j * r(), top[3] - j]; body(top[0], y2, top[2], top[1], h, top[3]); } else body(top[0], y1, top[2], top[1], h, top[3]); } else body(x0, 0, -d, x1, h, 0);
     // on the roof: tanks, sheds, masts with a red lamp
@@ -98,6 +98,11 @@ export class City {
     const W = this.W, t = this.t, r = this.r; for (let i = 14, s = 1; i < t.n - 6; i += 27, s = -s) { if (Math.abs(t.py[i]) > 0.3 || W.bridge[i]) { if (t.py[i] < -0.3) continue; } const d = s * (t.w[i] + 1.62), x = t.px[i] + t.tz[i] * d, z = t.pz[i] - t.tx[i] * d, P = this.kit(x, z, 'prop'), S = this.kit(x, z, 'sign'), F = frame(x, 0, z, -t.tz[i] * s, t.tx[i] * s), c = i % 4 < 2 ? WARM : '#c9e2ff'; P.ink([0.06, 0.065, 0.075], 0.35, 0.4).rod(F.at(0, 0, 0), F.at(0, 6.9, 0), 0.08, 5).rod(F.at(0, 6.9, 0), F.at(0, 7.4, 1.9), 0.055, 4).box(F, -0.16, 7.36, 1.5, 0.16, 7.46, 2.7, 'nlrt'); S.ink(c, 3, 4.5, 0.5).quad(F.at(-0.13, 7.355, 1.55), F.at(0.13, 7.355, 1.55), F.at(0.13, 7.355, 2.65), F.at(-0.13, 7.355, 2.65)); const q = F.at(0, 7.3, 2.1); W.shine(q[0], q[1], q[2], c, 74); W.lamps.push({ x: q[0], y: -2.1, z: q[2], tx: 0, tz: 0 }); W.block(x, z, 0.12, 7.4); void r; }
   }
 
+  // the ramps go down between walls: a line of light along each, and lamps set into it
+  #ramps() {
+    const W = this.W, t = this.t, o = {}, r = this.r; for (const s of [-1, 1]) for (let i = 0; i < t.n; i += 3) { if (W.bridge[i]) continue; const j = t.ix(i + 3), at = (k, y, e = 1.46) => { const d = s * (t.w[k] + e); return [t.px[k] + t.tz[k] * d, t.py[k] + y, t.pz[k] - t.tx[k] * d]; }, top = (k) => { const [x, , z] = at(k, 0, 1.6); return lie(river(x, z, o).v) - t.py[k]; }, a = top(i), b = top(j); if (Math.min(a, b) < 1.9) continue; const S = this.kit(t.px[i], t.pz[i], 'sign'), sg = Math.floor(i / 210) % 3, c = [CYAN, PINK, AMBER][(sg + (s > 0 ? 1 : 0)) % 3], q = (y0, y1) => { const A = at(i, y0), B = at(j, y0), D = at(j, y1), E = at(i, y1); s > 0 ? S.quad(A, B, D, E) : S.quad(B, A, E, D); }; const h = Math.min(a, b) > 3.4 ? 2.6 : 1.45; S.ink(c, 3, 2.0, 0.5); q(h, h + 0.09); if (Math.floor(i / 3) % 3 === 0) { S.ink('#dce8ff', 3, 4.2, 0.5); q(h + 0.28, h + 0.46); const m = at(i, h + 0.3, 0.2); W.shine(m[0], m[1], m[2], '#c4d6ff', 26); W.shine(m[0], m[1], m[2], c, 26); } void r; }
+  }
+
   // ---------- the river: railings, lines of light, banners, murals, bridges and cables
   #river() {
     const W = this.W, r = this.r, n = RIVER.length, at = (i, v) => { const p = RIVER[clamp(i, 0, n - 1)]; return [p[0] + p[3] * v, p[1] - p[2] * v]; }, cut = (x, z) => { const e = W.near(x, z); return e.e < 3.2; };
@@ -137,7 +142,7 @@ export class City {
 
   // ---------- from plan to picture
   *build() {
-    const W = this.W, M = this.mats(); yield 'Houses and shops'; for (const [id, k] of this.kits) { if (!k.I.length) continue; const l = id.split(',')[0], o = k.mesh(M[l]); if (l === 'prop') { o.castShadow = W.Q.fine; o.receiveShadow = true; } if (l === 'wall') o.receiveShadow = true; if (l === 'sign') o.renderOrder = 1; W.add(o); } this.kits.clear(); this.#tyres();
+    const W = this.W, M = this.mats(); yield 'Houses and shops'; for (const [id, k] of this.kits) { if (!k.I.length) continue; const l = id.split(',')[0], o = k.mesh(M[l]); o.name = l; if (l === 'prop') { o.castShadow = W.Q.fine; o.receiveShadow = true; } if (l === 'wall') o.receiveShadow = true; if (l === 'prop') W.small.push(o); if (l === 'sign') o.renderOrder = 1; W.add(o); } this.kits.clear(); this.#tyres();
     yield 'Rain'; yield* this.life.build();
   }
   mats() {
@@ -145,7 +150,7 @@ export class City {
     // walls with windows. vA: sort of house and its seed, share of windows with a light on, height
     const wall = W.lightUp(new THREE.MeshStandardMaterial({ roughness: 0.5, envMapIntensity: L.env }), (s) => { V(s); s.uniforms.nT = { value: W.noise }; s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vC,vA;varying vec2 vQ;uniform sampler2D nT;vec3 win;float gl;${hs}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      { float st=floor(vA.x),sd=fract(vA.x)*97.;vec2 m=vQ;win=vec3(0.);gl=0.;vec3 c=vC;vec3 n1=texture2D(nT,vec2(m.x*.035+sd,m.y*.021)).rgb,n2=texture2D(nT,vec2(m.x*.23+sd,m.y*.16)).rgb;
+      { float st=floor(vA.x+.004),sd=floor(max(vA.x-st,0.)*500.+.5)*.19;vec2 m=vQ;win=vec3(0.);gl=0.;vec3 c=vC;vec3 n1=texture2D(nT,vec2(m.x*.035+sd,m.y*.021)).rgb,n2=texture2D(nT,vec2(m.x*.23+sd,m.y*.16)).rgb;
         if(st<3.5){ vec2 cs=st<.5?vec2(2.6,3.):st<1.5?vec2(1.55,3.7):st<2.5?vec2(4.4,3.4):vec2(3.3,2.9),g=m/cs,id=floor(g),f=fract(g);vec2 lo=st<.5?vec2(.20,.24):st<1.5?vec2(.05,.10):st<2.5?vec2(.16,.38):vec2(.30,.20),hi=st<.5?vec2(.80,.80):st<1.5?vec2(.95,.86):st<2.5?vec2(.84,.62):vec2(.70,.84);
           float h=hs(id+sd),h2=hs(id.yx*1.7+sd+9.),fl=hs(vec2(id.y,sd));if(st>.5&&st<1.5)h=mix(h,fl,.72);if(st>1.5&&st<2.5)h=mix(h,hs(vec2(floor(id.x/3.),id.y+sd)),.6);
           vec2 fw=fwidth(g)*.75+1e-4;float aa=max(fw.x,fw.y),fade=smoothstep(.30,1.1,aa);vec2 a=smoothstep(lo-fw,lo+fw,f)*smoothstep(hi+fw,hi-fw,f);float w=mix(a.x*a.y,(hi.x-lo.x)*(hi.y-lo.y),fade);
@@ -155,13 +160,13 @@ export class City {
           // the wall round it: floors, stains running down from every sill, soot
           float edge=smoothstep(.03+fw.y,.03,abs(f.y-.02))*(1.-fade);c*=1.-.35*edge;float run=smoothstep(.50,.80,texture2D(nT,vec2(m.x*.41+sd,m.y*.018)).g)*(1.-w);c*=1.-.45*run;c*=.62+.62*n1.r;c*=.82+.3*n2.g;if(st>1.5&&st<2.5){float rib=smoothstep(.5,.42,abs(fract(m.x/1.1)-.5));c*=.72+.28*rib;}if(st>2.5){vec2 t=fract(m*vec2(3.3,6.6)+vec2(.5*mod(floor(m.y*6.6),2.),0.));c*=1.-.22*(1.-smoothstep(.0,.1,min(t.x,t.y)))*(1.-smoothstep(.02,.12,fwidth(m.y)));}
           c=mix(c,vec3(.012,.015,.022),w); }
-        diffuseColor.rgb=c; }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(.46,.10,gl);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=win*1.15;'); });
+        diffuseColor.rgb=c; }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(.46,.10,gl);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=win*1.05;'); });
     const prop = W.lightUp(new THREE.MeshStandardMaterial({ roughness: 0.4, envMapIntensity: L.env }), (s) => { V(s); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC,vA;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb=vC;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=vA.x;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=vA.y;'); });
     // everything that glows. vA.x: 0 signs, 1 shop windows, 2 wide screens, 3 plain light, 4 shutters, 6 tall screens, 7 a lamp that blinks, 8 paint; vA.y: how bright; vA.z: a number of its own
     const sign = new THREE.MeshBasicMaterial(); sign.customProgramCacheKey = () => 'neonsign'; sign.onBeforeCompile = (s) => { V(s); s.uniforms.sT = { value: signSheet() }; s.uniforms.hT = { value: shopSheet() }; s.uniforms.dT = { value: adSheet() }; s.uniforms.mT = { value: muralSheet() }; s.uniforms.uT = W.uT; s.uniforms.gwT = W.gwT; s.uniforms.gwA = W.gwA; s.uniforms.gwK = W.gwK; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 gW;').replace('#include <project_vertex>', '#include <project_vertex>\ngW=(modelMatrix*vec4(transformed,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vC,vA,gW;varying vec2 vQ;uniform sampler2D sT,hT,dT,mT,gwT;uniform vec4 gwA;uniform float uT,gwK;${hs}
         vec3 ad(vec2 q,float n,float tall){n=mod(n,4.);vec2 o=tall>.5?vec2(n*.25,0.):vec2(mod(n,2.)*.5,n<2.?.75:.5),z=tall>.5?vec2(.25,.5):vec2(.5,.25);vec2 g=clamp(q,.004,.996)*z+o;return textureGrad(dT,g,dFdx(vQ)*z,dFdy(vQ)*z).rgb;}`)
-        .replace('#include <map_fragment>', `float k=floor(vA.x+.5),sd=vA.z;vec3 c=vC;float gain=vA.y;vec2 q=vQ;
+        .replace('#include <map_fragment>', `float k=floor(vA.x+.5),sd=floor(vA.z*200.+.5)*.005;vec3 c=vC;float gain=vA.y;vec2 q=vQ;
         if(k<.5||k>4.5&&k<5.5){c=texture2D(sT,q).rgb;float f=1.;if(sd>.88)f=mix(.18,1.,step(.30+.35*sin(uT*.7+sd*90.),hs(vec2(floor(uT*13.),sd))));else if(sd>.76)f=.55+.45*step(.5,fract(uT*.6+sd*7.));c*=f;}
         else if(k<1.5){c=texture2D(hT,q).rgb;c*=c*.35+.75;}
         else if(k<2.5||k>5.5&&k<6.5){float tall=step(4.,k),n=floor(sd),T=uT/9.+fract(sd)*5.+n*.37,e=fract(T),b=floor(T);float w=smoothstep(.94,1.,e),slide=q.x+ (hs(vec2(floor(q.y*14.),b))-.5)*.16;c=mix(ad(q,n+b,tall),ad(q,n+b+1.,tall),step(slide,w*1.3-.15));c*=c*.45+.62;c*=.93+.07*sin(q.y*18.-uT*2.4);
@@ -170,7 +175,10 @@ export class City {
         else if(k<4.5){vec4 g=texture2D(gwT,(gW.xz-gwA.xy)*gwA.zw);c=texture2D(hT,q).rgb;c*=(g.rgb*gwK*.20+.02);gain=1.;}
         else if(k<7.5){c*=step(.55,fract(uT*.55+sd))*1.+.05;}
         else {vec4 t=texture2D(mT,q);if(t.a<.5)discard;vec4 g=texture2D(gwT,(gW.xz-gwA.xy)*gwA.zw);c=t.rgb*(g.rgb*gwK*.24+.012);gain=1.;}
-        diffuseColor.rgb=c*gain;`); };
+        #ifdef PLAIN
+        if(k>2.5&&k<3.5)gain=min(gain,1.);
+        #endif
+        diffuseColor.rgb=c*gain;`); }; if (!W.Q.post) sign.defines = { PLAIN: '' };
     return { wall, prop, sign };
   }
   #tyres() {

@@ -15,7 +15,7 @@ import { letters, dropNeon } from './neon-tex.js';
 
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 LOOKS.neon = { ...LOOKS.night, zenith: '#0a0d1c', mid: '#231a3a', horizon: '#6a3550', ground: '#15121c', sunCol: '#a9b8ff', sunI: 0.42, hemiSky: '#4a4f86', hemiGround: '#5a3350', hemiI: 0.42,
-  fog: '#1d1930', fogD: 0.0036, env: 0.62, exposure: 1.10, stars: 1, spray: '#aab4cc', sprayDark: '#4a4c66', bloom: 0.52, bloomAt: 1.15, shaft: 0.25, cone: 2.4, rim: 0.10, lamps: 1, halo: 0, mist: 0.0052, fall: 0.12, glow: 0.02, soft: 0.055 };
+  fog: '#282040', fogD: 0.0044, env: 0.62, exposure: 1.10, stars: 1, spray: '#aab4cc', sprayDark: '#4a4c66', bloom: 0.52, bloomAt: 1.15, shaft: 0.25, cone: 2.4, rim: 0.10, lamps: 1, halo: 0, mist: 0.0052, fall: 0.12, glow: 0.02, soft: 0.055 };
 export const PAVE = 4.95; // from the edge of the road to the houses
 const CUT = 1.52, CELL = 2;   // where the side of a cutting stands; size of the glow map's cells
 let MATS = 0, ALIVE = 0;
@@ -33,7 +33,7 @@ const SKY = `varying vec3 d;uniform vec3 zen,mid,hor,gnd;uniform float t;uniform
 export class Neon extends Street {
   constructor(track, renderer, Q) {
     super(track, renderer, Q); ALIVE++; const b = track.bounds, E = 96; this.x0 = Math.floor(b.minX - E); this.z0 = Math.floor(b.minZ - E); this.nx = Math.ceil(b.maxX + E) - this.x0; this.nz = Math.ceil(b.maxZ + E) - this.z0;
-    this.far = 2600; this.raining = 1; this.wash = new THREE.Color(0.5, 0.5, 0.6); this.lights3 = []; this.gwT = { value: null }; this.gwA = { value: new THREE.Vector4() }; this.gwK = { value: 1 }; this.uT = { value: 0 }; this.bridge = new Uint8Array(track.n); const o = {};
+    this.far = 2600; this.raining = 1; this.wash = new THREE.Color(0.5, 0.5, 0.6); this.lights3 = []; this.small = []; this.unseen = []; this.gwT = { value: null }; this.gwA = { value: new THREE.Vector4() }; this.gwK = { value: 1 }; this.uT = { value: 0 }; this.bridge = new Uint8Array(track.n); const o = {};
     for (let i = 0; i < track.n; i++) this.bridge[i] = track.py[i] > -0.3 && Math.abs(river(track.px[i], track.pz[i], o).v) < TOP + 1.5 ? 1 : 0;
     this.tops = new Float32Array(this.nx * this.nz).fill(-1e3); const q = {}; for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) { const x = this.x0 + i + 0.5, z = this.z0 + j + 0.5, y = lie(river(x, z, q).v); if (y > FLOOR + 0.2) this.tops[j * this.nx + i] = y - 0.3; } // the ground hides things as well, seen from down in the river
     for (let i = 0; i < track.n; i++) if (!this.bridge[i]) for (let d = -track.w[i] - 1; d <= track.w[i] + 1; d += 0.5) { const x = Math.floor(track.px[i] + track.tz[i] * d) - this.x0, z = Math.floor(track.pz[i] - track.tx[i] * d) - this.z0; if (x >= 0 && z >= 0 && x < this.nx && z < this.nz) this.tops[z * this.nx + x] = -1e3; }
@@ -107,7 +107,7 @@ export class Neon extends Street {
   }
   #up(P, I) { let s = 0; for (let k = 0; k < Math.min(I.length, 60); k += 3) { const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3; s += (P[b + 2] - P[a + 2]) * (P[c] - P[a]) - (P[b] - P[a]) * (P[c + 2] - P[a + 2]); } if (s < 0) for (let k = 0; k < I.length; k += 3) { const q = I[k + 1]; I[k + 1] = I[k + 2]; I[k + 2] = q; } return I; } // faces upwards
   #wet() {
-    const [gC, gN] = groundSet(this.Q.fine ? 1024 : 512), m = new THREE.MeshStandardMaterial({ roughness: 0.4, envMapIntensity: this.L.env * 0.34 }); m.defines = { ...m.defines, OWNGLOW: '' }; if (this.Q.fine) m.defines.FINE = ''; if (!this.Q.post) m.defines.PLAIN = '';
+    const [gC, gN] = groundSet(this.Q.fine ? 1024 : 512), m = new THREE.MeshStandardMaterial({ roughness: 0.4, envMapIntensity: this.L.env * (this.Q.post ? 0.34 : 0.14) }); m.defines = { ...m.defines, OWNGLOW: '' }; if (this.Q.fine) m.defines.FINE = ''; if (!this.Q.post) m.defines.PLAIN = '';
     return this.lightUp(m, (s) => {
       Object.assign(s.uniforms, { gdC: { value: gC }, gdN: { value: gN }, nT: { value: this.noise } }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aR;attribute vec2 aK;varying vec4 vR;varying vec2 vK;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=aR;vK=aK;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -141,7 +141,7 @@ export class Neon extends Street {
           for(int i=0;i<5;i++){float d=i==0?3.:i==1?7.:i==2?14.:i==3?26.:44.,h=d*el;sm+=glowAt(gW.xz+dir*d+j*d*.16).rgb*smoothstep(11.,3.,h)*(i==0?.30:.22);}
           sm=max(mix(vec3(dot(sm,vec3(.30,.55,.15))),sm,1.55),0.);sm*=.45+.9*smoothstep(.35,.65,a2.r*.6+a3.g*.4);
           #ifdef PLAIN
-          lit+=sm*fr*mix(.26,.80,deep)*up;
+          lit=min(lit,vec3(.16))+min(sm*fr*mix(.055,.13,deep)*up,vec3(.15));
           #else
           lit+=sm*fr*mix(.085,.05,deep)*up;
           #endif
@@ -163,7 +163,7 @@ export class Neon extends Street {
       const S = r0 * t.length / R, col = SEC[Math.floor(S / t.length * 5) % 4][s], v = 0.10 + r() * 0.05, a = (e, y) => { const A = at(r0, e, y), Z = at(r1, e, y); return s ? [Z, A] : [A, Z]; }, e = core, mid = at((r0 + r1) >> 1, e, 0), M = C.kit(mid[0], mid[2], 'prop'), G = C.kit(mid[0], mid[2], 'sign'), p = [a(e, -0.1), a(e, 0.12), a(e + 0.04, 0.84), a(e + 0.10, 0.88), a(e + 0.46, 0.88), a(e + 0.52, -0.1)];
       const stripe = st > 0 || Math.abs(t.k[t.ix(r0 >> 1)]) > 0.018; M.ink(stripe && m & 1 ? [0.42, 0.05, 0.10] : stripe ? [0.40, 0.42, 0.46] : [v, v * 1.03, v * 1.12], 0.42, 0.0); for (let k = 0; k < 5; k++) M.quad(p[k][0], p[k][1], p[k + 1][1], p[k + 1][0]);
       G.ink(col, 3, 2.6, r()); const g = [a(e + 0.035, 0.70), a(e + 0.042, 0.765)].map((q) => q.map((c, j) => { const k = s * R + ((j ^ s ? r1 : r0) % R); return [c[0] - B.nx[k] * 0.012, c[1], c[2] - B.nz[k] * 0.012]; })); G.quad(g[0][0], g[0][1], g[1][1], g[1][0]);
-      if (!stripe && m % 9 < 2 && m % 9 >= 0 && r() < 0.9) { G.ink('#ffffff', 5, 0.55, r()); const c = [a(e - 0.006, 0.16), a(e + 0.030, 0.66)], w = (m % 9) / 2; void o; G.quad(c[0][0], c[0][1], c[1][1], c[1][0], this.slab(Math.floor(m / 9) + s * 5, w)); }
+      if (!stripe && m % 9 < 2 && m % 9 >= 0 && r() < 0.9) { G.ink('#ffffff', 5, 0.55, r()); const c = [a(e - 0.006, 0.16), a(e + 0.030, 0.66)], w = (m % 9) / 2; void o; G.quad(c[0][0], c[0][1], c[1][1], c[1][0], this.slab(Math.floor(m / 9) + s * 5, s ? !w : w)); }
       if (st > 0 && core > FACE + 0.1) for (let q = r0; q < r1; q++) { const c = at(q, core - 0.30, 0), k = q % 2; if (k) continue; for (let y = 0; y < 4; y++) C.tyre(c[0] + (r() - 0.5) * 0.03, c[1] + 0.02 + y * 0.205, c[2] + (r() - 0.5) * 0.03, y === 1 ? col : y === 3 ? '#e8ecf2' : '#141417'); }
     }
   }
@@ -183,7 +183,7 @@ export class Neon extends Street {
 
   update(t, cam, hpx) {
     if (this.at) { const o = this.glowAt(this.at[0], this.at[2], this.gl ||= [0, 0, 0]), L = this.lit, k = 0.62; for (const [n, v] of [['r', o[0]], ['g', o[1]], ['b', o[2]]]) L[n] += (v * k - L[n]) * 0.2; Object.assign(LAMP, { x: L.r, y: L.g, z: L.b }); OPEN.x = 0.9; this.wash.setRGB(0.10 + L.r * 0.42, 0.11 + L.g * 0.42, 0.15 + L.b * 0.42); }
-    this.sky.position.copy(cam.position); FOG.A.x = cam.position.y - (this.gy ?? 0); FOG.A.w = t; FOG.D.x = cam.position.x; FOG.D.y = cam.position.z; for (const f of this.anim) f(t, cam, hpx);
+    this.sky.position.copy(cam.position); FOG.A.x = cam.position.y - (this.gy ?? 0); FOG.A.w = t; FOG.D.x = cam.position.x; FOG.D.y = cam.position.z; for (const f of this.anim) f(t, cam, hpx); const c = cam.position; for (const o of this.small) { const b = o.geometry.boundingSphere; o.visible = Math.hypot(b.center.x - c.x, b.center.z - c.z) - b.radius < 210; }
   }
   dispose() { if (this.gone) return; super.dispose(); this.gwT.value?.dispose(); Object.assign(RIM, { x: 0, y: 0, z: 0 }); if (--ALIVE === 0) dropNeon(); }
 }

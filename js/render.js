@@ -70,7 +70,9 @@ export function patchShaders() {
       #ifdef USE_CLEARCOAT
       clearcoatSpecularIndirect*=mix(.3,1.,openL.x);
       #endif
-      #ifndef CROWD
+      #ifdef CABIN
+      reflectedLight.directDiffuse+=lampL*(diffuseColor.rgb*.55+.007)*(.16+.84*max(dot(geometryNormal,vec3(.10,.72,-.42)),0.)); // the street's colours, coming in through the windscreen
+      #elif !defined(CROWD)
       reflectedLight.directDiffuse+=lampL*diffuseColor.rgb*(.40+.60*dot(geometryNormal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))*.318;
       #endif
     }
