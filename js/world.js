@@ -75,7 +75,7 @@ export function personGeo(pose) {
 
 export function skyMesh(L, sun) {
   const m = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
+    side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { zen: { value: new THREE.Color(L.zenith) }, mid: { value: new THREE.Color(L.mid) }, hor: { value: new THREE.Color(L.horizon) }, gnd: { value: new THREE.Color(L.ground) }, sunC: { value: new THREE.Color(L.sunCol) }, sun: { value: sun.clone() }, cl: { value: L.clouds }, st: { value: L.stars }, halo: { value: L.halo }, t: { value: 0 } },
     vertexShader: 'varying vec3 d;void main(){d=normalize(position);vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
     fragmentShader: `varying vec3 d;uniform vec3 zen,mid,hor,gnd,sunC,sun;uniform float cl,st,halo,t;${NOISE}
@@ -84,7 +84,10 @@ export function skyMesh(L, sun) {
     if(h>.0){vec2 u=v.xz/(h+.12);float n=fb(u*1.1+t*.004),w=fb(u*3.1-t*.006+n*2.);float k=smoothstep(.50,.86,n*.72+w*.34)*cl*smoothstep(.0,.16,h);vec3 cc=mix(mid*1.25,mix(vec3(1.),sunC,.45),.55+.45*pow(s,2.));c=mix(c,cc*(st>.5?.25:1.),k*.8);
       if(st>.05){vec2 q=v.xz/(1.+h)*230.;vec2 g=floor(q);float r=h21(g);vec2 f=fract(q)-.5;float tw=.7+.3*sin(t*2.+r*60.);c+=st*tw*step(.985,r)*smoothstep(.32,.0,length(f))*vec3(.9,.95,1.)*(1.-k)*smoothstep(.05,.4,h);} }
     c+=sunC*smoothstep(.99935,.9997,s)*(st>.5?2.:9.);
-    c=mix(c,gnd,smoothstep(.0,-.06,h));gl_FragColor=vec4(c,1.);}`,
+    c=mix(c,gnd,smoothstep(.0,-.06,h));gl_FragColor=vec4(c,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`,
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m); mesh.frustumCulled = false; mesh.renderOrder = -10; mesh.scale.setScalar(100);
   return mesh;
@@ -456,7 +459,7 @@ export class World {
     g.setAttribute('position', F(pos, 3)); g.setAttribute('uv', F(uv, 2)); g.setAttribute('aE', F(aE, 1)); g.setAttribute('aL', F(aL, 1)); g.setAttribute('aLamp', F(lamp, 3)); if (mix) { g.setAttribute('aS', F(aS, 4)); g.setAttribute('aW', F(aW, 1)); } if (sett) g.setAttribute('aC', F(aC, 3)); if (mud) g.setAttribute('aM', F(aM, 3)); g.setIndex(idx); g.computeVertexNormals();
     if (g.attributes.normal.getY(30) < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = q; } g.setIndex(idx); g.computeVertexNormals(); }
     const T = this.iceT = TX.iceTextures(this.Q.tex), nm = (this.noise ||= TX.noiseTexture());
-    const m = new THREE.MeshStandardMaterial({ ...T, roughness: 1, normalScale: new THREE.Vector2(0.55, 0.55), envMapIntensity: this.L.env * 1.35 }); m.defines = {}; if (this.Q.sss) m.defines.SCATTER = ''; if (this.Q.fine) m.defines.FINE = ''; if (this.Q.pom) m.defines.POM = ''; if (mix) m.defines.MIXED = ''; if (sett) m.defines.COBBLE = ''; if (mud) m.defines.MUD = ''; const uC = { value: new THREE.Vector2(this.L.caustic * (this.look.props === 'lake' ? 1.7 : 1), 0) }; this.anim.push((q) => { uC.value.y = q; });
+    const m = new THREE.MeshStandardMaterial({ ...T, roughness: 1, normalScale: new THREE.Vector2(0.55, 0.55), envMapIntensity: this.L.env * 1.35 }); m.defines = {}; if (this.Q.post) m.defines.SMOOTHOUT = ''; if (this.Q.sss) m.defines.SCATTER = ''; if (this.Q.fine) m.defines.FINE = ''; if (this.Q.pom) m.defines.POM = ''; if (mix) m.defines.MIXED = ''; if (sett) m.defines.COBBLE = ''; if (mud) m.defines.MUD = ''; const uC = { value: new THREE.Vector2(this.L.caustic * (this.look.props === 'lake' ? 1.7 : 1), 0) }; this.anim.push((q) => { uC.value.y = q; });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.nT = { value: nm }; sh.uniforms.uC = uC; if (this.Q.fine) sh.uniforms.cT = { value: TX.causticTile() }; if (mix) { sh.uniforms.gT = { value: TX.stoneTile() }; sh.uniforms.uW = { value: t.w[0] }; } if (sett) { sh.uniforms.sT = { value: TX.settTile(this.Q.fine ? 1024 : 512) }; sh.uniforms.uGl = { value: this.town.near }; sh.uniforms.uGc = { value: this.town.nearC }; }
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aLamp;attribute float aE,aL;varying vec3 vLamp;varying vec3 wP;varying float vE,vL;\n#ifdef MIXED\nattribute vec4 aS;attribute float aW;varying vec4 vS;varying float vW;\n#endif\n#ifdef COBBLE\nattribute vec3 aC;varying vec3 vC;\n#endif\n#ifdef MUD\nattribute vec3 aM;varying vec3 vM;\n#endif').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp=aLamp;vE=aE;vL=aL;wP=position;\n#ifdef MIXED\nvS=aS;vW=aW;\n#endif\n#ifdef COBBLE\nvC=aC;\n#endif\n#ifdef MUD\nvM=aM;\n#endif');
@@ -524,7 +527,7 @@ export class World {
             float wt=vW*smoothstep(.70,.35,a4.g*.5+a2.r*.5);c*=mix(1.,.50,wt*max(K.z,max(K.w,K.y*.5)));mxR=mix(mxR,.14,wt*.85);
             kAll=max(max(max(K.x,K.y),max(K.z,K.w)),max(kC,kM));diffuseColor.rgb=c;snowK*=1.-kAll;sssThin*=1.-max(max(K.z,K.w),max(kC,kM));causK*=1.-kAll; }
           #endif`)
-        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a=1.-(1.-snowK)*clamp(1.08-roughnessFactor*1.45,0.,1.); // smoothness, read by the reflection pass')
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n#ifdef SMOOTHOUT\ngl_FragColor.a=1.-(1.-snowK)*clamp(1.08-roughnessFactor*1.45,0.,1.); // smoothness, read by the reflection pass\n#endif')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor*1.15,roughnessFactor*.72,grv),.92,snowK);'.replace('#include <roughnessmap_fragment>', THREE.ShaderChunk.roughnessmap_fragment.replaceAll('vRoughnessMapUv', 'iUv')) + '\n#ifdef MIXED\nroughnessFactor=mix(roughnessFactor,mxR,kAll);\n#endif')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           reflectedLight.directDiffuse+=vLamp*diffuseColor.rgb*.318;reflectedLight.directSpecular+=vLamp*(1.-roughnessFactor)*(1.-roughnessFactor)*.10;

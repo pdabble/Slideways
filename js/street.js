@@ -35,7 +35,10 @@ const SKY = `varying vec3 d;uniform vec3 zen,mid,hor,gnd,sunC,sun;uniform float 
     c=mix(c,hor*mix(vec3(1.),sunC,.35),exp(-max(h,0.)*17.)*.55); // haze over the sea and the fields
     c+=sunC*halo*(pow(s,5.)*.13+pow(s,40.)*.26+pow(s,400.)*.9);
     if(h>.01){vec2 u=mat2(.80,.60,-.60,.80)*v.xz/(h+.16);float w=texture2D(nT,u*.045+t*.0003).r,n=texture2D(nT,u*vec2(.050,.23)+w*.25+t*.0006).g,m=texture2D(nT,u*vec2(.19,.92)+w*.4).r,k=smoothstep(.47,.84,n*.62+m*.40+(w-.5)*.40)*smoothstep(.02,.22,h);c=mix(c,mix(vec3(.95,.97,1.02),sunC*1.12,.30+.5*s*s*s),k*.46);} // a few thin clouds
-    c+=sunC*smoothstep(.99930,.99968,s)*16.;c=mix(c,gnd,smoothstep(.0,-.05,h));gl_FragColor=vec4(c,1.);}`;
+    c+=sunC*smoothstep(.99930,.99968,s)*16.;c=mix(c,gnd,smoothstep(.0,-.05,h));gl_FragColor=vec4(c,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`;
 
 export class Street {
   constructor(track, renderer, Q) {
@@ -103,7 +106,7 @@ export class Street {
   open(x, z) { const G = this.og; if (!G) return 1; const i = clamp((x - this.x0) / 2 | 0, 0, G.w - 1), j = clamp((z - this.z0) / 2 | 0, 0, G.h - 1); return G.d[(j * G.w + i) * 4] / 255; }
 
   // ---------- sky and sun
-  #dome() { const L = this.L, c = (v) => ({ value: new THREE.Color(v) }), m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false, uniforms: { zen: c(L.zenith), mid: c(L.mid), hor: c(L.horizon), gnd: c(L.ground), sunC: c(L.sunCol), sun: { value: this.sun.clone() }, halo: { value: L.halo }, t: { value: 0 }, nT: { value: this.noise } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: SKY }), o = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m); o.frustumCulled = false; o.renderOrder = -10; o.scale.setScalar(100); return o; }
+  #dome() { const L = this.L, c = (v) => ({ value: new THREE.Color(v) }), m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: { zen: c(L.zenith), mid: c(L.mid), hor: c(L.horizon), gnd: c(L.ground), sunC: c(L.sunCol), sun: { value: this.sun.clone() }, halo: { value: L.halo }, t: { value: 0 }, nT: { value: this.noise } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: SKY }), o = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m); o.frustumCulled = false; o.renderOrder = -10; o.scale.setScalar(100); return o; }
   #sky() {
     const L = this.L, S = this.sun, Q = this.Q; this.sky = this.add(this.#dome()); this.anim.push((t) => { this.sky.material.uniforms.t.value = t; }); this.fog = new THREE.FogExp2(L.fog, L.fogD); const sc = new THREE.Color(L.sunCol);
     Object.assign(FOG.A, { x: 0, y: L.mist, z: 0.10, w: 0 }); Object.assign(FOG.B, { x: S.x, y: S.y, z: S.z, w: L.glow }); Object.assign(FOG.C, { x: sc.r, y: sc.g, z: sc.b }); FOG.E.x = 0; Object.assign(RIM, { x: 0, y: 0, z: 0 }); Object.assign(LAMP, { x: 0, y: 0, z: 0 });

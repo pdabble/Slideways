@@ -28,7 +28,10 @@ const SKY = `varying vec3 d;uniform vec3 zen,mid,hor,gnd;uniform float t;uniform
   void main(){vec3 v=normalize(d);float h=v.y;vec3 c=mix(hor,mid,smoothstep(-.02,.24,h));c=mix(c,zen,smoothstep(.18,.8,h));
     float az=atan(v.x,v.z);c*=.78+.34*sin(az*2.+.7)+.16*sin(az*5.+2.);c+=vec3(.0,.055,.07)*smoothstep(.1,.9,sin(az-1.2))*smoothstep(.5,.0,h);
     if(h>.015){vec2 u=v.xz/(h+.20);float a=texture2D(nT,u*.040+t*.0011).r,b=texture2D(nT,u*.13+a*.20-t*.0016).g,e=texture2D(nT,u*.37+b*.1).r,k=smoothstep(.30,.80,a*.55+b*.38+e*.14);c=mix(c*.72,c*1.45+hor*.10,k*smoothstep(.015,.2,h));} // low cloud, lit from below
-    c=mix(c,gnd,smoothstep(.0,-.10,h));gl_FragColor=vec4(c,1.);}`;
+    c=mix(c,gnd,smoothstep(.0,-.10,h));gl_FragColor=vec4(c,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`;
 
 export class Neon extends Street {
   constructor(track, renderer, Q) {
@@ -73,7 +76,7 @@ export class Neon extends Street {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 gW,gM;uniform float uT;' + GLOW).replace('#include <map_fragment>', '#include <map_fragment>\nvec3 gN=normalize(gM+vec3(0.,1e-5,0.));\n#ifdef DOUBLE_SIDED\nif(!gl_FrontFacing)gN=-gN;\n#endif').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#ifndef OWNGLOW\nreflectedLight.directDiffuse+=glowOn(gW,gN)*diffuseColor.rgb*.318;\n#endif'); more?.(s);
     }; return m;
   }
-  #dome() { const L = this.L, c = (v) => ({ value: new THREE.Color(v) }), m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false, uniforms: { zen: c(L.zenith), mid: c(L.mid), hor: c(L.horizon), gnd: c(L.ground), t: { value: 0 }, nT: { value: this.noise } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: SKY }), o = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m); o.frustumCulled = false; o.renderOrder = -10; o.scale.setScalar(100); return o; }
+  #dome() { const L = this.L, c = (v) => ({ value: new THREE.Color(v) }), m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: { zen: c(L.zenith), mid: c(L.mid), hor: c(L.horizon), gnd: c(L.ground), t: { value: 0 }, nT: { value: this.noise } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: SKY }), o = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m); o.frustumCulled = false; o.renderOrder = -10; o.scale.setScalar(100); return o; }
   #sky() {
     const L = this.L, S = this.sun, Q = this.Q; this.sky = this.add(this.#dome()); this.anim.push((t) => { this.sky.material.uniforms.t.value = t; this.uT.value = t; }); this.fog = new THREE.FogExp2(L.fog, L.fogD); const sc = new THREE.Color(L.sunCol);
     Object.assign(FOG.A, { x: 0, y: L.mist, z: 0.05, w: 0 }); Object.assign(FOG.B, { x: S.x, y: S.y, z: S.z, w: L.glow }); Object.assign(FOG.C, { x: sc.r, y: sc.g, z: sc.b }); FOG.E.x = 0; Object.assign(RIM, { x: 0.10, y: 0.12, z: 0.2 }); Object.assign(LAMP, { x: 0, y: 0, z: 0 }); OPEN.x = 1;
@@ -107,7 +110,7 @@ export class Neon extends Street {
   }
   #up(P, I) { let s = 0; for (let k = 0; k < Math.min(I.length, 60); k += 3) { const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3; s += (P[b + 2] - P[a + 2]) * (P[c] - P[a]) - (P[b] - P[a]) * (P[c + 2] - P[a + 2]); } if (s < 0) for (let k = 0; k < I.length; k += 3) { const q = I[k + 1]; I[k + 1] = I[k + 2]; I[k + 2] = q; } return I; } // faces upwards
   #wet() {
-    const [gC, gN] = groundSet(this.Q.fine ? 1024 : 512), m = new THREE.MeshStandardMaterial({ roughness: 0.4, envMapIntensity: this.L.env * (this.Q.post ? 0.34 : 0.14) }); m.defines = { ...m.defines, OWNGLOW: '' }; if (this.Q.fine) m.defines.FINE = ''; if (!this.Q.post) m.defines.PLAIN = '';
+    const [gC, gN] = groundSet(this.Q.fine ? 1024 : 512), m = new THREE.MeshStandardMaterial({ roughness: 0.4, envMapIntensity: this.L.env * (this.Q.post ? 0.34 : 0.14) }); m.defines = { ...m.defines, OWNGLOW: '' }; if (this.Q.post) m.defines.SMOOTHOUT = ''; if (this.Q.fine) m.defines.FINE = ''; if (!this.Q.post) m.defines.PLAIN = '';
     return this.lightUp(m, (s) => {
       Object.assign(s.uniforms, { gdC: { value: gC }, gdN: { value: gN }, nT: { value: this.noise } }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aR;attribute vec2 aK;varying vec4 vR;varying vec2 vK;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=aR;vK=aK;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -151,7 +154,7 @@ export class Neon extends Street {
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(rgh,.04,1.);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(gN.y>.5)normal=normalize(normal+(viewMatrix*vec4(bmp.x,0.,bmp.y,0.)).xyz*.8);')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=lit;')
-        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a=1.-smoothstep(.5,.9,gN.y)*clamp(1.04-roughnessFactor*1.55,0.,1.); // smoothness, read by the reflection pass');
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n#ifdef SMOOTHOUT\ngl_FragColor.a=1.-smoothstep(.5,.9,gN.y)*clamp(1.04-roughnessFactor*1.55,0.,1.); // smoothness, read by the reflection pass\n#endif');
     });
   }
 

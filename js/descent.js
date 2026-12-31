@@ -29,10 +29,13 @@ const SKY = `varying vec3 d;uniform vec3 zen,mid,hor,sunC,sun,ck;uniform vec4 la
     if(over>.01&&h>.005){vec2 u=v.xz/(h+.10);float n=texture2D(nT,u*.031+t*.0011).r*.6+texture2D(nT,u*.083-t*.0016).g*.4;c*=1.+over*(n-.48)*.62*smoothstep(.01,.24,h);} // the underside of the clouds
     c+=sunC*smoothstep(.99930,.99968,s)*16.*(1.-over);c=mix(c,hor,smoothstep(.03,-.004,h));
     float a=tanh(clamp(lay.x,-12.,12.)),k=(h>0.?1.-a:1.+a)*lay.y/max(abs(h),.010);c=mix(c,ck,(1.-exp(-k))*lay.z); // inside the layer it takes over
-    gl_FragColor=vec4(c,1.);}`;
+    gl_FragColor=vec4(c,1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
 
 function skyDome(L, sun, noise) {
-  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false, uniforms: { zen: { value: col(L.zenith) }, mid: { value: col(L.mid) }, hor: { value: col(L.horizon) }, sunC: { value: col(L.sunCol) }, sun: { value: sun.clone() }, ck: { value: new THREE.Color(...L.cloud) }, lay: { value: new THREE.Vector4(9, 0, 0, 0) }, halo: { value: L.halo }, cir: { value: L.cir }, over: { value: L.over }, t: { value: 0 }, nT: { value: noise } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: SKY });
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: { zen: { value: col(L.zenith) }, mid: { value: col(L.mid) }, hor: { value: col(L.horizon) }, sunC: { value: col(L.sunCol) }, sun: { value: sun.clone() }, ck: { value: new THREE.Color(...L.cloud) }, lay: { value: new THREE.Vector4(9, 0, 0, 0) }, halo: { value: L.halo }, cir: { value: L.cir }, over: { value: L.over }, t: { value: 0 }, nT: { value: noise } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: SKY });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m); mesh.frustumCulled = false; mesh.renderOrder = -10; mesh.scale.setScalar(100); return mesh;
 }
 
@@ -154,7 +157,7 @@ export class Descent {
   }
   // Groomed race snow: combed by the machines, scraped to hard grey ice where the cars run, blue dye along the edges. In one long bend it gives way to bare glacier ice.
   #pisteMat() {
-    const T = this.iceT = TX.iceTextures(this.Q.tex), Q = this.Q, m = new THREE.MeshStandardMaterial({ ...T, roughness: 1, normalScale: new THREE.Vector2(0.5, 0.5) }); m.defines = {}; if (Q.sss) m.defines.SCATTER = ''; if (Q.fine) m.defines.FINE = '';
+    const T = this.iceT = TX.iceTextures(this.Q.tex), Q = this.Q, m = new THREE.MeshStandardMaterial({ ...T, roughness: 1, normalScale: new THREE.Vector2(0.5, 0.5) }); m.defines = {}; if (Q.post) m.defines.SMOOTHOUT = ''; if (Q.sss) m.defines.SCATTER = ''; if (Q.fine) m.defines.FINE = '';
     m.onBeforeCompile = (sh) => {
       sh.uniforms.nT = { value: this.noise }; if (Q.fine) sh.uniforms.cT = { value: TX.detailMap('crust') };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aL;attribute vec4 aK;varying vec3 wP;varying vec2 vL;varying vec4 vK;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=aL;vK=aK;wP=(modelMatrix*vec4(position,1.)).xyz;');
@@ -186,7 +189,7 @@ export class Descent {
           #include <normal_fragment_maps>
           normal=normalize(mix(flat0,normal,kI)); }
           { vec3 al=normalize(vec3(dFdx(vMapUv.y),dFdy(vMapUv.y),0.)+1e-6);vec3 X=dFdx(-vViewPosition),Y=dFdy(-vViewPosition);float D=dFdx(vMapUv.x)*dFdy(vMapUv.y)-dFdy(vMapUv.x)*dFdx(vMapUv.y);if(abs(D)>1e-12){vec3 S=(X*dFdy(vMapUv.y)-Y*dFdx(vMapUv.y))*sign(D),T=(Y*dFdx(vMapUv.x)-X*dFdy(vMapUv.x))*sign(D);S/=max(length(S),1e-12);T/=max(length(T),1e-12);normal=normalize(normal+T*pN.x+S*pN.y);} }`)
-        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a=1.-clamp(gls,0.,1.); // smoothness, read by the reflection pass');
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n#ifdef SMOOTHOUT\ngl_FragColor.a=1.-clamp(gls,0.,1.); // smoothness, read by the reflection pass\n#endif');
     };
     return m;
   }
