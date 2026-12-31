@@ -1,4 +1,4 @@
-// Checks layouts: length, tightest radius, lane clearance. Writes an SVG overview.
+// Checks layouts: length, tightest radius, lane clearance. Writes an SVG overview if you name a file for it.
 import { TRACKS } from '../js/tracks-data.js'; import { Track } from '../js/track.js'; import fs from 'fs';
 let svg = '', oy = 0;
 for (const d of TRACKS) {
@@ -18,4 +18,4 @@ for (const d of TRACKS) {
   for (let i = 0; i < t.n; i += 50) svg += `<text x="${X(t.px[i])}" y="${Y(t.pz[i])}" font-size="13">${i}</text>`;
   oy += (b.maxZ - b.minZ + 40) * 3;
 }
-fs.writeFileSync(process.argv[2], `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="${oy}" style="background:#fff">${svg}</svg>`);
+if (process.argv[2]) fs.writeFileSync(process.argv[2], `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="${oy}" style="background:#fff">${svg}</svg>`);

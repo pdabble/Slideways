@@ -14,9 +14,9 @@ Then open http://localhost:8000. Modules do not load from a `file://` address.
 
 | File | What it holds |
 | --- | --- |
-| `js/tracks-data.js` | The nine tracks: control points, width, sky, trees, road surfaces, water; the downhill run as a list of pieces. Add a track here. |
-| `js/ground.js` | Grip, drag and roughness of every ground from ice to asphalt, for studs and for slicks; water depth. Grip numbers are set against real measurements, listed in the file. |
-| `js/tyres.js` | Studs or slicks: what a track asks for, what the driver picked, and the figures the menu shows. |
+| `js/tracks-data.js` | The ten tracks: control points, width, sky, trees, road surfaces, water; the downhill run as a list of pieces. Add a track here. |
+| `js/ground.js` | Grip, drag and roughness of every ground from ice to asphalt, for studs, slicks and rain tyres; when a tyre floats on water. Grip numbers are set against real measurements, listed in the file. |
+| `js/tyres.js` | Studs, slicks or rain tyres: what a track asks for, what the driver picked, and the figures the menu shows. |
 | `js/water.js` | Stream, waterfall and pond: layout, look, boulders, and the wave simulation the cars disturb. |
 | `js/cars-data.js` | The five cars and the rival liveries: mass, power, gears, rear-steer cam, tyres. |
 | `js/physics.js` | 240 Hz car model: four studded tyres, 4WD with diffs, load transfer, rear steer, driving aids. |
@@ -31,6 +31,8 @@ Then open http://localhost:8000. Modules do not load from a `file://` address.
 | `js/street.js`, `js/jabalia-map.js` | The street circuit in Jabalia: light, ground, road, concrete walls, cameras, echo; and the map it is made from. |
 | `js/camp.js`, `js/camp-life.js` | Its houses, roofs, shops, market and schools; and what lives there: people one by one, trees, washing, awnings, cables, parked cars, kites, the pond. |
 | `js/camp-mat.js`, `js/camp-tex.js`, `js/surfaces.js` | How those houses are drawn in few draw calls; pictures of windows, shop fronts, signs and wall paintings; close-up tiles of asphalt, pavers, sand and block walls. |
+| `js/neon.js`, `js/neon-map.js` | The neon city: light, wet ground, puddles, walls, sky; and the plan of its river, ramps and bridges. |
+| `js/neon-city.js`, `js/neon-life.js`, `js/neon-tex.js` | Its houses, shops, signs, banners, bridges and railway; rain, crowd, steam, trains, traffic in the air; and the drawn signs, shop fronts and adverts. |
 | `js/facade.js`, `js/baretree.js` | Plaster, tiles, windows, shop fronts and signs of those houses; bare trees and spruces. |
 | `js/run.js`, `js/slope.js` | The downhill run: the road laid out from its pieces, the jump, what is bolted to the cars for speed; and the lie of the land on both sides. No rendering in either. |
 | `js/descent.js`, `js/bank-run.js` | Its picture: sky above and below the clouds, the sea of clouds, piste, mountain, snowfall; and the snow banks, drawn only around the car. |
@@ -80,18 +82,22 @@ The button beside "Car" in the menu (RB and LB on a gamepad) picks the gears, an
 
 ## Tyres
 
-The button beside the gears in the menu (Y on a gamepad) picks studs or slicks, and every track remembers its own choice. Automatic fits what the track asks for: slicks in Jabalia, studs everywhere else. The rivals always drive on what the track asks for. The dialog shows how hard each tyre can push on the grounds of the chosen track, in g:
+The button beside the gears in the menu (Y on a gamepad) picks studs, slicks or rain tyres, and every track remembers its own choice. Automatic fits what the track asks for: slicks in Jabalia, rain tyres in the neon city, studs everywhere else. The rivals always drive on what the track asks for. The dialog shows how hard each tyre can push on the grounds of the chosen track, in g:
 
-| | Studs | Slicks |
-| --- | --- | --- |
-| Asphalt | 0.92 | 1.50 |
-| Concrete pavers | 0.80 | 1.33 |
-| Packed gravel | 0.71 | 0.87 |
-| Sand | 0.59 | 0.65 |
-| Packed snow | 0.68 | 0.18 |
-| Ice | 0.85 | 0.09 |
+| | Studs | Slicks | Rain |
+| --- | --- | --- | --- |
+| Asphalt | 0.92 | 1.50 | 1.22 |
+| Concrete pavers | 0.80 | 1.33 | 1.11 |
+| Packed gravel | 0.71 | 0.87 | 0.83 |
+| Sand | 0.59 | 0.65 | 0.67 |
+| Wet street | 0.68 | 0.59 | 1.07 |
+| Wet concrete | 0.59 | 0.45 | 0.94 |
+| Packed snow | 0.68 | 0.18 | 0.28 |
+| Ice | 0.85 | 0.09 | 0.11 |
 
 Slicks are 27.6 cm wide in front and 36.8 cm behind, half as wide again and twice as wide as the first set in the game, and stand 7 to 12 cm out of the bodywork (`WIDE` in `js/cars-data.js`). They slip less before they let go (their best is at 2 to 3% of slip), leave black marks, smoke and howl. Any dry road gives a road tyre 1.0 to 1.3 ([Michelin](https://docenti.ing.unipi.it/~a005973/Michelin_Tire_Grip.pdf)); smooth ice gives rubber 0.05 to 0.19 ([Virginia Tech](https://vtechworks.lib.vt.edu/bitstream/handle/10919/113810/Tread%20Rubber%20Compound%20Experimental%20Testing%20on%20Ice_Accepted%20Version.pdf?sequence=1)). Real racing slicks reach about 1.8 ([Motor Sport Magazine](https://www.motorsportmagazine.com/archive/article/july-1999/51/the-slick-tyre/)); these stay below that, because the streets are dusty. What the extra width is worth, about 15%, is worked out from how grip grows with load ([tyre load sensitivity](https://en.wikipedia.org/wiki/Tire_load_sensitivity)), not measured. Dry packed gravel gives a road tyre 0.55 to 0.85 ([Baker's table](https://saferroadsconference.com/wp-content/uploads/2016/05/4-MARKS-C-Pavement-skid-resistanceFP.pdf)). They are `GROUND` and `SLICK` in `js/ground.js`.
+
+Rain tyres are as wide as the slicks, with deep grooves. In Formula 1 full wets take over when laps are 18 to 20% slower than in the dry ([Motorsport.com](https://www.motorsport.com/f1/news/what-pirelli-wants-to-change-about-the-f1-tyre-nobody-ever-uses-/10735569/)), and grip in a bend goes with the square of the speed, so they get 0.7 of a slick's dry grip on a wet street. Puddles come on top (`afloat` in `js/ground.js`): a smooth tyre floats at about 10.35 times the root of its pressure in psi, in mph ([NASA](https://ntrs.nasa.gov/api/citations/19640000612/downloads/19640000612.pdf)); here it begins at about 50 km/h. A Formula 1 wet moves up to 85 litres a second ([Pirelli](https://www.pirelli.com/global/en-ww/race/racingspot/wanted-a-monsoon-tyre-50346/)), so rain tyres hold on to about twice that speed. Nobody seems to have measured racing tyres on every one of these grounds, so the figures in between are worked out from those.
 
 ## Engine sound
 
@@ -170,5 +176,14 @@ Real:
 Changed for racing: some house fronts stand a little further back and a few houses in the way are missing, so that a wall and a pavement fit; the slopes are steeper than they are.
 
 Invented: how many storeys most houses have, their colours, windows and roofs, every shop and sign, the trees and the people. Each corner has houses and blocks in a colour of its own, so that drivers know where they are. Names from the map are left out on purpose, and so are flags, slogans and anything of war.
+
+## The neon city, Canal Néon
+
+A fantasy: 2.03 km at night in steady rain through a city that does not exist yet. The lap leaves a boulevard of shops, crosses the river on a bridge, dives down a ramp into its concrete bed, climbs out to a night market, goes down again, and comes back up into narrow streets. The computer drivers need 68 to 69 s on rain tyres, 83.5 s on studs, and 94 to 101 s on slicks, sliding.
+
+- The river is a concrete channel like the one in Los Angeles, whose concrete stretches are 125 to 200 feet wide at the top ([LA County](https://dpw.lacounty.gov/wp/larivermasterplan/design/kit-of-parts/concrete-channel/index-1.htm)); this one is 53 m (174 ft) wide and 6.5 m deep. Its ramps are no steeper than 8.2%, so the cars stay on the ground.
+- About 1,700 signs, windows and lamps shine on the street. Their light is added up once, while the track loads, in a map with one point every 2 m; ground, walls, people, spray and rain read their colour from it.
+- Puddles lie where the ground is low, and the cars feel them where you see them.
+- Every shop, sign, advert and brand is invented.
 
 The makes, drivers, sponsors and the other tracks are invented.

@@ -24,10 +24,11 @@ let MATS = 0, ALIVE = 0;
 export const GLOW = `uniform sampler2D gwT;uniform vec4 gwA;uniform float gwK;vec4 glowAt(vec2 p){return texture2D(gwT,(p-gwA.xy)*gwA.zw);}
   vec3 glowOn(vec3 w,vec3 n){vec4 g=glowAt(w.xz+n.xz*2.4);float h=max(w.y-g.a-2.,0.);return g.rgb*gwK*exp(-h*.075)*(.78+.22*n.y);}`;
 
-const SKY = `varying vec3 d;uniform vec3 zen,mid,hor,gnd;uniform float t;uniform sampler2D nT;
+const SKY = `varying vec3 d;uniform vec3 zen,mid,hor,gnd,haze;uniform float t;uniform sampler2D nT;
   void main(){vec3 v=normalize(d);float h=v.y;vec3 c=mix(hor,mid,smoothstep(-.02,.24,h));c=mix(c,zen,smoothstep(.18,.8,h));
     float az=atan(v.x,v.z);c*=.78+.34*sin(az*2.+.7)+.16*sin(az*5.+2.);c+=vec3(.0,.055,.07)*smoothstep(.1,.9,sin(az-1.2))*smoothstep(.5,.0,h);
     if(h>.015){vec2 u=v.xz/(h+.20);float a=texture2D(nT,u*.040+t*.0011).r,b=texture2D(nT,u*.13+a*.20-t*.0016).g,e=texture2D(nT,u*.37+b*.1).r,k=smoothstep(.30,.80,a*.55+b*.38+e*.14);c=mix(c*.72,c*1.45+hor*.10,k*smoothstep(.015,.2,h));} // low cloud, lit from below
+    c=mix(c,haze*(1.12+.25*smoothstep(.0,.3,h))+hor*.10,smoothstep(.62,.16,h)*.86); // never darker than the towers that fade into it
     c=mix(c,gnd,smoothstep(.0,-.10,h));gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -76,7 +77,7 @@ export class Neon extends Street {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 gW,gM;uniform float uT;' + GLOW).replace('#include <map_fragment>', '#include <map_fragment>\nvec3 gN=normalize(gM+vec3(0.,1e-5,0.));\n#ifdef DOUBLE_SIDED\nif(!gl_FrontFacing)gN=-gN;\n#endif').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#ifndef OWNGLOW\nreflectedLight.directDiffuse+=glowOn(gW,gN)*diffuseColor.rgb*.318;\n#endif'); more?.(s);
     }; return m;
   }
-  #dome() { const L = this.L, c = (v) => ({ value: new THREE.Color(v) }), m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: { zen: c(L.zenith), mid: c(L.mid), hor: c(L.horizon), gnd: c(L.ground), t: { value: 0 }, nT: { value: this.noise } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: SKY }), o = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m); o.frustumCulled = false; o.renderOrder = -10; o.scale.setScalar(100); return o; }
+  #dome() { const L = this.L, c = (v) => ({ value: new THREE.Color(v) }), m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: { zen: c(L.zenith), mid: c(L.mid), hor: c(L.horizon), gnd: c(L.ground), haze: c(L.fog), t: { value: 0 }, nT: { value: this.noise } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: SKY }), o = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m); o.frustumCulled = false; o.renderOrder = -10; o.scale.setScalar(100); return o; }
   #sky() {
     const L = this.L, S = this.sun, Q = this.Q; this.sky = this.add(this.#dome()); this.anim.push((t) => { this.sky.material.uniforms.t.value = t; this.uT.value = t; }); this.fog = new THREE.FogExp2(L.fog, L.fogD); const sc = new THREE.Color(L.sunCol);
     Object.assign(FOG.A, { x: 0, y: L.mist, z: 0.05, w: 0 }); Object.assign(FOG.B, { x: S.x, y: S.y, z: S.z, w: L.glow }); Object.assign(FOG.C, { x: sc.r, y: sc.g, z: sc.b }); FOG.E.x = 0; Object.assign(RIM, { x: 0.10, y: 0.12, z: 0.2 }); Object.assign(LAMP, { x: 0, y: 0, z: 0 }); OPEN.x = 1;
