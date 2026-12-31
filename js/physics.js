@@ -1,7 +1,7 @@
 // Vehicle simulation. Pure JS, no rendering, so it runs in Node for tuning (tools/laps.mjs).
 // Axes: yaw 0 faces +Z, +X is the car's LEFT, +Y up. Positive yaw rate turns left.
 // Per car: planar body (3 dof) + heave/pitch/roll on real springs (3) + four spinning wheels (4) + engine (1).
-import { TYRE } from './cars-data.js';
+import { TYRE, stance } from './cars-data.js';
 import { WADE, SLICK } from './ground.js';
 import { SnowBank } from './snowbank.js';
 import { KIT } from './run.js';
@@ -27,12 +27,12 @@ export class Vehicle {
     this.slick = opts.tyre === 'slicks'; this.give = 1; // what is on the wheels (tyres.js), and how far it can slip on this ground against studs on ice
     this.a = spec.wheelbase * (1 - spec.frontWeight); // CG to front axle
     this.b = spec.wheelbase * spec.frontWeight;       // CG to rear axle
-    const t = spec.track / 2;
+    const t = stance(spec, this.slick, 0), tr = stance(spec, this.slick, 1);
     this.wx = [this.a, this.a, -this.b, -this.b];     // forward position of FL FR RL RR
-    this.wy = [t, -t, t, -t];                         // left position
+    this.wy = [t, -t, tr, -tr];                         // left position
     const mf = spec.mass * G * spec.frontWeight / 2, mr = spec.mass * G * (1 - spec.frontWeight) / 2;
     this.fz0 = [mf, mf, mr, mr];
-    this.half = spec.half || { l: 1.97, w: 0.88 };    // body half extents for contact
+    this.half = spec.half || { l: 1.97, w: 0.88 }; if (this.slick) this.half = { l: this.half.l, w: this.half.w + 0.10 }; /* the wide wheels stand out of the arches */    // body half extents for contact
     this.wheels = [0, 1, 2, 3].map(() => ({ w: 0, rot: 0, fz: 0, comp: 0, steer: 0, slipV: 0, sx: 0, sy: 0, x: 0, z: 0, h: 0, fx: 0, fy: 0, sat: 0 }));
     this.p = {}; this.tmp = {};
     this.place(0, 0, 0, 0);

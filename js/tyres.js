@@ -13,7 +13,7 @@ export function grounds(t) {
 }
 // how hard a tyre can push on dry ground, in g
 export const grip = (kind, slick) => TYRE.mu * (slick ? SLICK : GROUND)[kind].mu;
-export const NAMES = { ice: 'Ice', snow: 'Packed snow', slush: 'Slush', gravel: 'Gravel', tarmac: 'Dry road', cobble: 'Cobblestones', mud: 'Wet grass', piste: 'Ski piste', blue: 'Blue ice', asphalt: 'Asphalt', paver: 'Concrete pavers', sand: 'Sand' };
+export const NAMES = { ice: 'Ice', snow: 'Packed snow', slush: 'Slush', gravel: 'Gravel', tarmac: 'Dry road', cobble: 'Cobblestones', mud: 'Wet grass', piste: 'Ski piste', blue: 'Blue ice', asphalt: 'Asphalt', paver: 'Concrete pavers', sand: 'Sand', grit: 'Packed gravel' };
 // what the driver chose for this track; left on automatic it is what the track asks for
 export const suits = (def) => def.tyres || 'studs';
 export const fitted = (def, set) => { const t = set?.tyres?.[def.id]; return t === 'studs' || t === 'slicks' ? t : suits(def); };

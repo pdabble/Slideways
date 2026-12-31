@@ -32,6 +32,8 @@ export class Session {
   }
   #grid(E, back, d) { const t = this.track, L = t.open ? t.s0 * t.ds : t.length, c = E.car; c.placeOnTrack(this.track, L - back, d); Object.assign(E, { prog: -back / this.track.ds, last: c.hint, lap: 0, lapT: 0, times: [], best: Infinity, total: 0, done: false, finish: null, sectors: [], delta: null, penalty: 0, top: 0 }); }
 
+  // while the camera is still on its way to the car: engines run, nothing else happens and no clock starts
+  idle(dt, raw) { this.acc += Math.min(dt, 0.1); while (this.acc >= STEP) { this.acc -= STEP; for (const e of this.entries) { const q = this.idling ||= { steer: 0, brake: 0, hand: 0, hold: true }; q.throttle = e.isPlayer ? raw?.throttle || 0 : 0.25 + 0.2 * Math.sin((this.idleT = (this.idleT || 0) + STEP) * 1.3 + e.livery.number); e.car.step(STEP, q, this.track); } } }
   get running() { return this.phase === 'go' || this.phase === 'done'; }
   update(dt, raw, inp) {
     this.acc += Math.min(dt, 0.1); const set = this.opts.set, P = this.player, pc = P.car; this.events.length = 0; pc.justShifted = 0;

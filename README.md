@@ -38,6 +38,7 @@ Then open http://localhost:8000. Modules do not load from a `file://` address.
 | `js/gearing.js` | Gear sets: how a car's six ratios are made longer, and what Automatic picks. |
 | `js/shade.js` | The standing shadow of a whole town on ground, walls, spray and tyre marks when the sun is low. |
 | `js/carmodel.js`, `js/cockpit.js`, `js/cameras.js` | Bodies, interiors and dials, cameras and look modes. |
+| `js/arrival.js` | The flight to the car at the start of a session. |
 | `js/silhouette.js` | Bodies of the Bouquetin and the Gerfaut: a smooth surface described by formulas, cut along exact outlines for windows, lamps, doors and ducts. |
 | `js/carpaint.js`, `js/fittings.js`, `js/moulded.js` | Their paint schemes, glass and relief; lamps, mirrors, scoops, wings, wheels; cabin with cage, seat and driver, and the simpler version for a distance. |
 | `js/exhaust.js` | Exhaust flames and the blue cone under load. |
@@ -61,6 +62,10 @@ ACES tone mapping is on at every level. If the frame rate drops, the game first 
 
 The real cars had none: Top Gear's test drive says so, and a French article says the rules banned it. The game adds one because it was asked for. It locks the rear wheels and frees them from the engine. Space, gamepad A, the touch button, or any lever or button set in wheel calibration.
 
+## The start of a session
+
+The camera begins about 200 m up the road, comes back along the track under arches and light strings, goes round the car and ends in the driver's seat, or in whichever view is chosen. The lights and the clock wait for it. Any key, button or tap goes straight to the car. A restart from the pause menu skips the flight, and so does a computer that asks for less motion. It can be switched off in the settings.
+
 ## Replay
 
 Pause (Esc) or finish, then "Watch replay". The tape holds the current session only, 30 times a second for every car, up to 72 MB. Because the whole tape is known, the director can stand a camera where a car is about to be, check that nothing blocks the view (`World.sees`), and plan all cuts before playing. The session stays frozen underneath and comes back untouched.
@@ -79,13 +84,14 @@ The button beside the gears in the menu (Y on a gamepad) picks studs or slicks, 
 
 | | Studs | Slicks |
 | --- | --- | --- |
-| Asphalt | 0.92 | 1.30 |
-| Concrete pavers | 0.80 | 1.15 |
-| Sand | 0.59 | 0.58 |
+| Asphalt | 0.92 | 1.50 |
+| Concrete pavers | 0.80 | 1.33 |
+| Packed gravel | 0.71 | 0.87 |
+| Sand | 0.59 | 0.65 |
 | Packed snow | 0.68 | 0.18 |
 | Ice | 0.85 | 0.09 |
 
-Slicks slip less before they let go (their best is at 2 to 3% of slip), leave black marks, smoke and howl. Any dry road gives a road tyre 1.0 to 1.3 ([Michelin](https://docenti.ing.unipi.it/~a005973/Michelin_Tire_Grip.pdf)); smooth ice gives rubber 0.05 to 0.19 ([Virginia Tech](https://vtechworks.lib.vt.edu/bitstream/handle/10919/113810/Tread%20Rubber%20Compound%20Experimental%20Testing%20on%20Ice_Accepted%20Version.pdf?sequence=1)). No measurement of slicks on dusty streets was found, so those figures are worked out from the others. They are `GROUND` and `SLICK` in `js/ground.js`.
+Slicks are 27.6 cm wide in front and 36.8 cm behind, half as wide again and twice as wide as the first set in the game, and stand 7 to 12 cm out of the bodywork (`WIDE` in `js/cars-data.js`). They slip less before they let go (their best is at 2 to 3% of slip), leave black marks, smoke and howl. Any dry road gives a road tyre 1.0 to 1.3 ([Michelin](https://docenti.ing.unipi.it/~a005973/Michelin_Tire_Grip.pdf)); smooth ice gives rubber 0.05 to 0.19 ([Virginia Tech](https://vtechworks.lib.vt.edu/bitstream/handle/10919/113810/Tread%20Rubber%20Compound%20Experimental%20Testing%20on%20Ice_Accepted%20Version.pdf?sequence=1)). Real racing slicks reach about 1.8 ([Motor Sport Magazine](https://www.motorsportmagazine.com/archive/article/july-1999/51/the-slick-tyre/)); these stay below that, because the streets are dusty. What the extra width is worth, about 15%, is worked out from how grip grows with load ([tyre load sensitivity](https://en.wikipedia.org/wiki/Tire_load_sensitivity)), not measured. Dry packed gravel gives a road tyre 0.55 to 0.85 ([Baker's table](https://saferroadsconference.com/wp-content/uploads/2016/05/4-MARKS-C-Pavement-skid-resistanceFP.pdf)). They are `GROUND` and `SLICK` in `js/ground.js`.
 
 ## Engine sound
 
@@ -153,11 +159,11 @@ Real courses for scale: the Lauberhorn, the longest downhill of the World Cup, i
 
 ## The Jabalia track
 
-A lap of 2.4 km through Jabalia refugee camp in the north of the Gaza Strip, on its real streets as the map knew them on 31 December 2022. Much of the place has been destroyed since ([Al Jazeera, satellite images, 2026](https://www.aljazeera.com/news/2026/9/29/satellite-images-show-gaza-in-ruins-three-years-into-israels-genocidal-war)); the track shows it whole, on an ordinary clear afternoon, with its streets closed for a race. The computer drivers need 89.6 to 93.9 s on slicks and about 97.5 s on studs.
+A lap of 2.4 km through Jabalia refugee camp in the north of the Gaza Strip, on its real streets as the map knew them on 31 December 2022. Much of the place has been destroyed since ([Al Jazeera, satellite images, 2026](https://www.aljazeera.com/news/2026/9/29/satellite-images-show-gaza-in-ruins-three-years-into-israels-genocidal-war)); the track shows it whole, on an ordinary clear afternoon, with its streets closed for a race. The computer drivers need 83.6 to 84.5 s on slicks and about 97.5 s on studs. About 16,600 spectators stand along the walls, on the roofs and on the balconies (about 10,500 on Low).
 
 Real:
 
-- The streets of the lap, the outlines and places of 687 houses along it and 1,812 further out, the rainwater pond, the school yards, and which streets are asphalt, pavers or sand. They come from OpenStreetMap's history, because houses destroyed later are missing from today's map. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License. `js/jabalia-map.js` is made from it and stays under that licence.
+- The streets of the lap, the outlines and places of 687 houses along it and 1,812 further out, the rainwater pond, the school yards, and which streets are asphalt, pavers or unpaved. The one sandy corner of the lap is packed gravel in the game, because sand gave too little grip. They come from OpenStreetMap's history, because houses destroyed later are missing from today's map. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License. `js/jabalia-map.js` is made from it and stays under that licence.
 - The lie of the land, from SRTM heights (NASA).
 - The kind of place it is: more than 100,000 people on 1.4 km², tents in 1948 that became multi-storey houses ([Wikipedia](https://en.wikipedia.org/wiki/Jabalia_refugee_camp)), a large open market, bakeries, clinics and football teams ([The National](https://thenationalnews.com/mena/palestine-israel/2023/11/01/gazas-jabalia-refugee-camp-where-100000-are-packed-into-a-square-kilometre)).
 

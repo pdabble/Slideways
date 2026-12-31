@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as TX from './textures.js';
 import { detail, OPT } from './render.js';
-import { TYRE } from './cars-data.js';
+import { TYRE, WIDE, stance } from './cars-data.js';
 import { Flame } from './exhaust.js';
 import { Wreck } from './wreck.js';
 import { SKINS } from './silhouette.js';
@@ -125,15 +125,15 @@ function weld(a, L = 0.19) { const stiff = [], sizes = []; let at = 0; const out
 const MOULD = new Map(), RIMS = {};
 const mould = (key, make) => { let m = MOULD.get(key); if (!m) MOULD.set(key, m = make()); const o = new THREE.BufferGeometry(); for (const k in m.attributes) { const a = m.attributes[k]; o.setAttribute(k, new THREE.BufferAttribute(k === 'uv' || k === 'aLm' || k === 'color' || k === 'aRm' ? a.array : a.array.slice(), a.itemSize)); } o.setIndex(new THREE.BufferAttribute(m.index.array.slice(), 1)); o.userData = m.userData; return o; };
 
-function wheelMeshes(shape) {
-  const r = TYRE.r, w = 0.165, h = w / 2;
+function wheelMeshes(shape, wide) { // wide: width of a slick; its spokes sit deeper in the rim
+  const r = TYRE.r, w = wide ? wide - 0.020 : 0.165, h = w / 2, deep = (w - 0.165) * 0.32;
   const prof = [[0.204, -h + 0.012], [0.216, -h + 0.002], [0.262, -h - 0.004], [0.292, -h + 0.002], [r - 0.012, -h + 0.014], [r, -h + 0.032], [r + 0.002, 0], [r, h - 0.032], [r - 0.012, h - 0.014], [0.292, h - 0.002], [0.262, h + 0.004], [0.216, h - 0.002], [0.204, h - 0.012]].map(([a, b]) => new THREE.Vector2(a, b));
   const tyre = new THREE.LatheGeometry(prof, 48).rotateZ(-Math.PI / 2); { const p = tyre.attributes.position, u = tyre.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i); u.setXY(i, u.getX(i) * 2, Math.hypot(p.getY(i), p.getZ(i)) > r - 0.006 ? 0.5 + x / w * 0.86 : 0.985); } }
   const studs = []; const rr = TX.rng(4); for (let i = 0; i < 125; i++) { const a = i / 125 * Math.PI * 2 * 1, x = (((i * 5) % 9) / 8 - 0.5) * 0.115 + (rr() - 0.5) * 0.008; studs.push(new THREE.CylinderGeometry(0.0028, 0.0042, 0.012, 5).translate(0, r + 0.004, 0).rotateX(a).translate(x, 0, 0)); }
-  const lip = new THREE.LatheGeometry([[0.140, -0.055], [0.188, -h + 0.03], [0.204, -h + 0.012], [0.214, -h + 0.004], [0.208, -h + 0.03], [0.188, 0], [0.206, h - 0.02], [0.214, h - 0.002], [0.204, h - 0.010]].map(([a, b]) => new THREE.Vector2(a, b)), 40).rotateZ(-Math.PI / 2);
+  const lip = new THREE.LatheGeometry([[0.140, 0.0275 - h], [0.188, -h + 0.03], [0.204, -h + 0.012], [0.214, -h + 0.004], [0.208, -h + 0.03], [0.188, 0], [0.190, h - 0.05], [0.206, h - 0.02], [0.214, h - 0.002], [0.204, h - 0.010]].map(([a, b]) => new THREE.Vector2(a, b)), 40).rotateZ(-Math.PI / 2);
   const parts = [lip.toNonIndexed()], n = { hatch: 8, coupe: 5, box: 4 }[shape], sp = { hatch: 0.032, coupe: 0.060, box: 0.085 }[shape];
-  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; const mk = (off, wd) => { const g = new RoundedBoxGeometry(0.026, 0.178, wd, 2, 0.008).translate(0.028, 0.112, off); const p = g.attributes.position; for (let k = 0; k < p.count; k++) { const y = p.getY(k); p.setX(k, p.getX(k) + (y - 0.03) * 0.13); } g.computeVertexNormals(); return g.rotateX(a).toNonIndexed(); }; if (shape === 'coupe') { parts.push(mk(-0.03, 0.026), mk(0.03, 0.026)); } else parts.push(mk(0, sp)); }
-  parts.push(new THREE.CylinderGeometry(0.05, 0.058, 0.05, 20).rotateZ(-Math.PI / 2).translate(0.035, 0, 0).toNonIndexed()); for (let i = 0; i < 5; i++) parts.push(new THREE.CylinderGeometry(0.008, 0.008, 0.02, 6).rotateZ(Math.PI / 2).translate(0.065, 0.034, 0).rotateX(i / 5 * 6.283).toNonIndexed());
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; const mk = (off, wd) => { const g = new RoundedBoxGeometry(0.026, 0.178, wd, 2, 0.008).translate(0.028 + deep, 0.112, off); const p = g.attributes.position; for (let k = 0; k < p.count; k++) { const y = p.getY(k); p.setX(k, p.getX(k) + (y - 0.03) * 0.13); } g.computeVertexNormals(); return g.rotateX(a).toNonIndexed(); }; if (shape === 'coupe') { parts.push(mk(-0.03, 0.026), mk(0.03, 0.026)); } else parts.push(mk(0, sp)); }
+  parts.push(new THREE.CylinderGeometry(0.05, 0.058, 0.05, 20).rotateZ(-Math.PI / 2).translate(0.035 + deep, 0, 0).toNonIndexed()); for (let i = 0; i < 5; i++) parts.push(new THREE.CylinderGeometry(0.008, 0.008, 0.02, 6).rotateZ(Math.PI / 2).translate(0.065 + deep, 0.034, 0).rotateX(i / 5 * 6.283).toNonIndexed());
   return { tyre, studs: mergeGeometries(studs), rim: mergeGeometries(parts), disc: new THREE.CylinderGeometry(0.142, 0.142, 0.02, 28).rotateZ(Math.PI / 2).translate(-0.03, 0, 0) };
 }
 
@@ -216,8 +216,8 @@ export class CarModel {
     this.hinge = S.hinge || [hoodY(S.cab.z1 - 0.20), S.cab.z1 - 0.20]; this.#guts(S, spec, M, dm, second, add); this.wreck = new Wreck(this, inner.children.filter((o) => o.isMesh && !o.userData.same));
     if (spec.pipes) { const f = this.flame = new Flame(spec.pipes, spec.engine.kind === 'turbo' ? 1.25 : 1), g = new THREE.Group(); inner.add(f.mesh); g.position.z = this.zc; g.add(f.glow); this.root.add(g); }
     // wheels
-    const W = own ? null : RIMS[spec.shape] ||= wheelMeshes(spec.shape), rim = new THREE.MeshPhysicalMaterial({ color: paint.rim, roughness: 0.35, metalness: 0.25, clearcoat: 0.7, envMapIntensity: env }); this.wheels = [];
-    for (let i = 0; i < 4; i++) { const hub = new THREE.Group(), spin = new THREE.Group(), l = i % 2 === 0; if (own) { this.wheels.push(own.wheel(hub, spin, l)); hub.position.set(spec.track / 2 * (l ? 1 : -1), TYRE.r, 0); this.root.add(hub); continue; } const sk = this.slick ? slicks(M, env) : null, t = new THREE.Mesh(sk ? sk.near : W.tyre, sk ? sk.mat : M.tyre), r = new THREE.Mesh(W.rim, rim), s = sk ? new THREE.Group() : new THREE.Mesh(W.studs, M.stud), d = new THREE.Mesh(W.disc, M.disc); t.castShadow = r.castShadow = true; for (const o of [r, d]) if (!l) o.rotation.y = Math.PI; spin.add(t, r, s, d); hub.add(spin); hub.position.set(spec.track / 2 * (l ? 1 : -1), TYRE.r, 0); this.root.add(hub); this.wheels.push({ hub, spin }); }
+    const wheels = own ? null : this.slick ? [0, 1].map((b) => (RIMS[spec.shape + b] ||= wheelMeshes(spec.shape, WIDE[b].w))) : [0, 1].map(() => (RIMS[spec.shape] ||= wheelMeshes(spec.shape))), rim = new THREE.MeshPhysicalMaterial({ color: paint.rim, roughness: 0.35, metalness: 0.25, clearcoat: 0.7, envMapIntensity: env }); this.wheels = [];
+    for (let i = 0; i < 4; i++) { const hub = new THREE.Group(), spin = new THREE.Group(), l = i % 2 === 0, back = i >> 1, out = stance(spec, this.slick, back) * (l ? 1 : -1); if (own) { this.wheels.push(own.wheel(hub, spin, l, back)); hub.position.set(out, TYRE.r, 0); this.root.add(hub); continue; } const W = wheels[back], sk = this.slick ? slicks(M, env, back) : null, t = new THREE.Mesh(sk ? sk.near : W.tyre, sk ? sk.mat : M.tyre), r = new THREE.Mesh(W.rim, rim), s = sk ? new THREE.Group() : new THREE.Mesh(W.studs, M.stud), d = new THREE.Mesh(W.disc, M.disc); t.castShadow = r.castShadow = true; for (const o of [r, d]) if (!l) o.rotation.y = Math.PI; spin.add(t, r, s, d); hub.add(spin); hub.position.set(out, TYRE.r, 0); this.root.add(hub); this.wheels.push({ hub, spin }); }
   }
   #wing(foil, plates, o) { const f0 = foil.length, p0 = plates.length;
     const sh = new THREE.Shape(); sh.moveTo(-o.c / 2, 0.02); sh.bezierCurveTo(-o.c * .2, 0.0, o.c * .3, -0.015, o.c / 2, 0.012); sh.bezierCurveTo(o.c * .52, 0.035, o.c * .2, 0.05, -o.c / 2, 0.028);

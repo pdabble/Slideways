@@ -24,18 +24,22 @@ export const GROUND = {
   asphalt: { mu: 1.08, peak: 0.62, slide: 0.88, drag: 0, rough: 0.30, side: 0.25 },
   paver: { mu: 0.94, peak: 0.66, slide: 0.88, drag: 0.001, rough: 0.55, side: 0.3 },
   sand: { mu: 0.70, peak: 1.35, slide: 1.02, drag: 0.030, rough: 1.0, side: 0.9 },
+  // Crushed stone, spread and rolled hard, as under a road that waits for its asphalt. Accident tables give ordinary tyres 0.55 to 0.85 on packed gravel against 0.40 to 0.70 on loose.
+  grit: { mu: 0.84, peak: 1.10, slide: 0.98, drag: 0.012, rough: 0.85, side: 0.7 },
 };
 // The same grounds on slicks: wide smooth tyres of soft rubber without a single stud. They need something dry to stick to, and they let go sooner and with less warning.
 // Real figures: any dry road gives a road tyre 1.0 to 1.3 (Michelin, The tyre: grip), and a racing compound is at its best with only 2 to 3 % of slip. Smooth ice gives rubber 0.05 to 0.19
-// (Virginia Tech, tread rubber on ice), packed snow about 0.2. Nobody seems to have measured slicks on dusty streets, so 1.30 there and 1.15 on pavers are worked out from those.
+// (Virginia Tech, tread rubber on ice), packed snow about 0.2. These are wide ones, 28 cm in front and 37 behind, and a wide tyre presses less hard on every bit of road, which rubber likes: about 15 % more than
+// a tyre half to two thirds that width. Nobody seems to have measured slicks on dusty streets, so 1.50 there, 1.33 on pavers and 0.87 on packed gravel are worked out from those. On ice and snow width is no help.
 export const SLICK = {
-  ice: { mu: 0.106, peak: 0.60, slide: 0.90, side: 1.0 }, snow: { mu: 0.21, peak: 0.90, slide: 0.95, side: 1.0 }, slush: { mu: 0.18, peak: 0.90, slide: 0.92, side: 0.9 }, gravel: { mu: 0.60, peak: 1.20, slide: 1.00, side: 0.95 },
-  tarmac: { mu: 1.55, peak: 0.55, slide: 0.90, side: 0.12 }, cobble: { mu: 0.42, peak: 0.70, slide: 0.90, side: 0.5 }, mud: { mu: 0.29, peak: 1.40, slide: 0.95, side: 0.95 }, piste: { mu: 0.14, peak: 0.70, slide: 0.92, side: 0.6 },
-  blue: { mu: 0.082, peak: 0.60, slide: 0.90, side: 0.8 }, asphalt: { mu: 1.53, peak: 0.55, slide: 0.90, side: 0.12 }, paver: { mu: 1.35, peak: 0.60, slide: 0.90, side: 0.15 }, sand: { mu: 0.68, peak: 1.15, slide: 1.00, side: 0.7 },
+  ice: { mu: 0.106, peak: 0.60, slide: 0.90, side: 1.0 }, snow: { mu: 0.21, peak: 0.90, slide: 0.95, side: 1.0 }, slush: { mu: 0.18, peak: 0.90, slide: 0.92, side: 0.9 }, gravel: { mu: 0.68, peak: 1.20, slide: 1.00, side: 0.95 },
+  tarmac: { mu: 1.78, peak: 0.55, slide: 0.90, side: 0.12 }, cobble: { mu: 0.46, peak: 0.70, slide: 0.90, side: 0.5 }, mud: { mu: 0.29, peak: 1.40, slide: 0.95, side: 0.95 }, piste: { mu: 0.14, peak: 0.70, slide: 0.92, side: 0.6 },
+  blue: { mu: 0.082, peak: 0.60, slide: 0.90, side: 0.8 }, asphalt: { mu: 1.76, peak: 0.55, slide: 0.90, side: 0.12 }, paver: { mu: 1.56, peak: 0.60, slide: 0.90, side: 0.15 }, sand: { mu: 0.76, peak: 1.15, slide: 1.00, side: 0.7 },
+  grit: { mu: 1.02, peak: 0.92, slide: 0.97, side: 0.45 },
 };
-export const KINDS = ['snow', 'slush', 'gravel', 'tarmac', 'cobble', 'mud', 'piste', 'blue', 'asphalt', 'paver', 'sand']; // everything that is not one of these is ice; the first four are also the order of the shader's weights
+export const KINDS = ['snow', 'slush', 'gravel', 'tarmac', 'cobble', 'mud', 'piste', 'blue', 'asphalt', 'paver', 'sand', 'grit']; // everything that is not one of these is ice; the first four are also the order of the shader's weights
 export const WADE = 19;         // drag of a wheel in water: N per metre of depth per (m/s)^2
-const LOOSE = { snow: 0.7, slush: 1, gravel: 1, tarmac: 0, cobble: 0.3, mud: 0.8, piste: 0.2, blue: 0, asphalt: 0.6, paver: 0.5, sand: 1 }; // how much cleaner the driven line is than the rest
+const LOOSE = { snow: 0.7, slush: 1, gravel: 1, tarmac: 0, cobble: 0.3, mud: 0.8, piste: 0.2, blue: 0, asphalt: 0.6, paver: 0.5, sand: 1, grit: 0.5 }; // how much cleaner the driven line is than the rest
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
 // def.ground: [from, to, kind] in layout points (2.5 = halfway between points 2 and 3); def.water: { at, len, depth, r?, lift?, crest?, sag?, join? }

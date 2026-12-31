@@ -106,4 +106,7 @@ export const RIVALS = [ // extra liveries for the grid
 ];
 
 // slide: studs keep cutting when the tyre is well past its peak, so very little grip is lost sideways
+// Slicks are wide: half as wide again in front and twice as wide behind as the narrow slicks the game began with (18.4 cm). out: how far they stand out of the bodywork.
+export const WIDE = [{ w: 0.276, out: 0.075 }, { w: 0.368, out: 0.115 }];
+export const stance = (spec, slick, back) => (slick ? (spec.half?.w ?? 0.88) + WIDE[back].out - WIDE[back].w / 2 : spec.track / 2); // from the middle of the car to the middle of a wheel
 export const TYRE = { r: 0.312, width: 0.165, mu: 0.85, slide: 0.96, peakLong: 0.17, peakLat: 0.21, inertia: 0.95 };
