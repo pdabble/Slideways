@@ -14,6 +14,8 @@ import { groundSet, GROUND_SIZE, dropSurfaces } from './surfaces.js';
 import { Camp } from './camp.js';
 import { fonts, dropSheets } from './camp-tex.js';
 import { dropLeaves } from './camp-life.js';
+import { rubberMap, SPAN } from './rubber.js';
+import { LAPS } from './jabalia-rubber.js';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 LOOKS.levant = { ...LOOKS.day, zenith: '#3f78b8', mid: '#86b4d8', horizon: '#e2e4dc', ground: '#b59f78', sunCol: '#ffe6bd', sunI: 4.3, hemiSky: '#c7d1dc', hemiGround: '#c4a880', hemiI: 1.42,
@@ -157,19 +159,20 @@ export class Street {
   }
   #ground() {
     const t = this.track, n = t.n, Q = this.Q, [gC, gN] = groundSet(Q.fine ? 1024 : 512), sp = this.#plan(), K = t.weight, m = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: this.L.env * 0.6 }); m.defines = { ...m.defines }; if (Q.fine) m.defines.FINE = ''; if (Q.pom) m.defines.POM = ''; this.plans = sp.T;
+    const gaps = Array.from({ length: 6 }, (_, i) => [-(4.2 + (i >> 1) * 6.6 + (i & 1) * 2.4), i & 1 ? -1.9 : 1.9]); this.rubber = rubberMap(LAPS, t.length, gaps, Q.fine ? 4096 : 2048); // where a race lines up
     const cs = Math.cos(TURN).toFixed(5), sn = Math.sin(TURN).toFixed(5), zebra = [1024, 1132, 1566].map((s) => s.toFixed(1));
     this.lightUp(m, (s) => {
-      Object.assign(s.uniforms, { gC: { value: gC }, gN: { value: gN }, nT: { value: this.noise }, spT: { value: sp.T }, spA: { value: sp.A }, uL: { value: t.length } });
+      Object.assign(s.uniforms, { gC: { value: gC }, gN: { value: gN }, nT: { value: this.noise }, spT: { value: sp.T }, spA: { value: sp.A }, rbT: { value: this.rubber }, uL: { value: t.length } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aR;attribute vec3 aK;varying vec4 vR;varying vec3 vK,vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=aR;vK=aK;vP=position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        precision highp sampler2DArray;uniform sampler2DArray gC,gN;uniform sampler2D nT,spT;uniform vec4 spA;uniform float uL;varying vec4 vR;varying vec3 vK,vP;float rgh;vec2 bmp;
+        precision highp sampler2DArray;uniform sampler2DArray gC,gN;uniform sampler2D nT,spT,rbT;uniform vec4 spA;uniform float uL;varying vec4 vR;varying vec3 vK,vP;float rgh;vec2 bmp;
         const vec4 GS=vec4(${GROUND_SIZE.slice(0, 4).map((v) => (1 / v).toFixed(5)).join()});
         float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}`)
         .replace('#include <color_fragment>', `{ vec2 p=vP.xz,q=mat2(${cs},${sn},-${sn},${cs})*p,dx=dFdx(q),dy=dFdy(q);float vz=length(vViewPosition);bool lane=vR.x<.9;
           vec3 a1=texture2D(nT,p*.017).rgb,a2=texture2D(nT,p*.093+.37).rgb,a3=texture2D(nT,p*.61).rgb;vec4 W;float hard=1.,e=lane?vR.x:9.;
           if(lane)W=vec4(vK,0.);else{vec4 sp=texture2D(spT,(p-spA.xy)*spA.zw);vec2 uu=(p-spA.xy)*spA.zw;if(uu.x<0.||uu.y<0.||uu.x>1.||uu.y>1.)sp=vec4(0.,.5,0.,1.);float d=(sp.r-.5)*8.+(a2.g-.5)*1.5+(a3.r-.5)*.4;hard=smoothstep(-.25,.35,d);float sl=smoothstep(.3,.7,sp.b+(a2.r-.5)*.8)*(1.-hard);W=vec4(smoothstep(.30,.20,sp.g)*hard,smoothstep(.2,.3,sp.g)*smoothstep(.80,.70,sp.g)*hard,0.,sl);vec3 fn=cross(dFdx(vP),dFdy(vP));W.xyw*=smoothstep(.80,.93,abs(fn.y)/max(length(fn),1e-9));W.z=max(0.,1.-W.x-W.y-W.w);} // nobody paves a bank
           // sand blown over it: thin where cars run, thick along the walls and in the corners
-          float run=lane?smoothstep(2.6,.4,abs(vR.w+(a1.g-.5)*1.6)):0.,drift=lane?smoothstep(1.25,-.05,-vR.x+(a2.r-.5)*1.7+(a3.g-.5)*.5):0.,film=smoothstep(.50,.78,a1.r*.42+a2.g*.40+a3.b*.22)*(1.-run*.75);
+          vec3 rb=texture2D(rbT,vec2(vR.z/uL,vR.y*${(1 / SPAN).toFixed(6)}+.5)).rgb*(lane?1.:0.);float grain=texture2D(nT,vec2(vR.z*.019,vR.y*1.9)).r,run=max(rb.b,lane?.45*smoothstep(2.6,.4,abs(vR.w+(a1.g-.5)*1.6)):0.),drift=lane?smoothstep(1.25,-.05,-vR.x+(a2.r-.5)*1.7+(a3.g-.5)*.5):0.,film=smoothstep(.50,.78,a1.r*.42+a2.g*.40+a3.b*.22)*(1.-run*.75);
           W.xyw*=1.-clamp(drift*.90,0.,1.);W.z=max(0.,1.-W.x-W.y-W.w);
           vec2 qq=q;
           #ifdef POM
@@ -183,9 +186,10 @@ export class Street {
           if(lane){ vec2 g=vec2(vR.z/7.,(vR.y+20.)/2.7),id=floor(g),f=fract(g);float h=hs(id),h2=hs(id+7.7);vec2 b=abs(f-.5)-vec2(.22+.24*h2,.18+.28*fract(h*9.1));float bd=max(b.x*7.,b.y*2.7),on=step(.80,h)*S.x;float pw=fwidth(bd);c=mix(c,c*(h2>.45?vec3(.62):vec3(1.32,1.30,1.25)),on*smoothstep(pw,-pw,bd)*.85);c*=1.-on*.55*smoothstep(.05+pw,.0,abs(bd))*smoothstep(26.,7.,vz); // patched where pipes were laid
             float k=floor(vR.z/23.)*23.+11.5,kh=hs(vec2(k,3.)),r=length(vec2(vR.z-k,vR.y-(kh-.5)*3.));if(kh>.42&&S.z<.5){float rw=fwidth(r),lid=smoothstep(.33+rw,.33-rw,r),rim=smoothstep(.055,.03,abs(r-.36));vec2 l=vec2(vR.z-k,vR.y-(kh-.5)*3.);float pat=.7+.6*smoothstep(.3,.5,abs(fract(l.x*9.)-.5))*smoothstep(.3,.5,abs(fract(l.y*9.)-.5));c=mix(c,vec3(.105,.098,.088)*pat,lid);c=mix(c,vec3(.20,.19,.17),rim*.8);rgh=mix(rgh,.45,lid*.8);bmp*=1.-lid;} // manholes
             for(int i=0;i<3;i++){float z0=i==0?${zebra[0]}:i==1?${zebra[1]}:${zebra[2]},u=abs(vR.z-z0);if(u<1.7){float st=smoothstep(.02,.0,abs(fract(vR.y*.95)-.5)-.25),wr=smoothstep(.34,.60,a3.r*.6+a2.b*.5);c=mix(c,vec3(.60,.585,.54),st*smoothstep(1.62,1.54,u)*wr*(1.-S.z)*.9);}} // crossings by the schools
-            float rub=smoothstep(1.9,.15,abs(vR.w+(a1.g-.5)*.7)),bk=smoothstep(.30,.62,a1.b*.5+a2.r*.55);c*=1.-(.13+.16*bk)*rub*(1.-S.z);rgh-=.08*rub*(1.-S.z);float oil=smoothstep(.70,.80,a2.b*.6+a3.g*.42);c*=1.-.30*oil*(1.-S.z)*(1.-run*.5); }
+            float top2=mix(.92,.48+N.w*.95,smoothstep(24.,5.,vz)),ru=clamp(rb.r*(.62+.80*grain)*mix(top2,1.,rb.r*.7),0.,1.)*(1.-S.z),sk=clamp(rb.g*(.55+1.*grain)*mix(top2,1.,.4),0.,1.)*(1.-S.z);c*=1.-.18*rb.b*(1.-S.z);c=mix(c,vec3(.0165,.0160,.0168),clamp(.88*ru+.80*sk*(1.-ru),0.,.95));rgh=mix(rgh,1.,.9*max(ru,sk));bmp*=1.-.45*ru; // rubber: on the high stones first, and streaky along the lap
+            float oil=smoothstep(.70,.80,a2.b*.6+a3.g*.42);c*=1.-.30*oil*(1.-S.z)*(1.-run*.5); }
           c=mix(c,vec3(.52,.405,.262)*(.72+.5*a3.r),film*.42*(1.-S.z)*(.55+.6*N.w));rgh=mix(rgh,.95,film*.5);
-          if(lane&&vK.z>.04){float gz=S.z*smoothstep(.04,.5,vK.z);c=mix(c,(c*1.18+.035)*vec3(1.10,1.,.84),gz);float sw=smoothstep(.45,.75,a2.g*.6+a3.r*.4)*(1.-run*.7);c=mix(c,c*vec3(1.16,1.10,.98),sw*gz);}if(S.z>.02){c*=mix(vec3(1.),mix(vec3(.80,.80,.80),vec3(1.06,1.02,.96),a1.g),S.z);if(lane){float rt=smoothstep(.62,.12,abs(abs(vR.w+(a1.b-.5)*.8)-.80));c*=1.-.16*rt*S.z;}else{float gr=smoothstep(.62,.80,a1.g*.55+a2.r*.5);c=mix(c,vec3(.105,.115,.045)*(.6+.8*a3.g),gr*.55*S.z);}}
+          if(lane&&vK.z>.04){float gz=S.z*smoothstep(.04,.5,vK.z);c=mix(c,(c*1.18+.035)*vec3(1.10,1.,.84),gz);float sw=smoothstep(.45,.75,a2.g*.6+a3.r*.4)*(1.-run*.7);c=mix(c,c*vec3(1.16,1.10,.98),sw*gz);}if(S.z>.02){c*=mix(vec3(1.),mix(vec3(.80,.80,.80),vec3(1.06,1.02,.96),a1.g),S.z);if(lane){float rt=clamp(rb.b*(.6+.7*grain),0.,1.),dig=clamp(rb.r*(.6+.7*grain)+rb.g*.5,0.,1.);c*=1.-(.18*rt+.36*dig)*S.z; /* packed by the tyres, and dug where they scrabble */}else{float gr=smoothstep(.62,.80,a1.g*.55+a2.r*.5);c=mix(c,vec3(.105,.115,.045)*(.6+.8*a3.g),gr*.55*S.z);}}
           diffuseColor.rgb=c; }`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(rgh,.3,1.);')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n#ifdef FINE\n{ vec2 b=mat2(${cs},-${sn},${sn},${cs})*bmp;normal=normalize(normal+(viewMatrix*vec4(b.x,0.,b.y,0.)).xyz*.95); }\n#endif`);
@@ -233,6 +237,6 @@ export class Street {
     this.sky.position.copy(cam.position); FOG.A.x = cam.position.y - (this.gy ?? 0); FOG.A.w = t; FOG.D.x = cam.position.x; FOG.D.y = cam.position.z; for (const f of this.anim) f(t, cam, hpx);
   }
   dispose() {
-    if (this.gone) return; this.gone = true; OPEN.x = 1; this.shade?.dispose(); this.camp?.dispose?.(); this.lgT.value?.dispose(); this.plans?.dispose(); this.group.traverse((o) => { o.geometry?.dispose(); const m = o.material; for (const q of Array.isArray(m) ? m : m ? [m] : []) { for (const k in q) if (q[k]?.isTexture && !q[k].userData.keep) q[k].dispose(); q.dispose(); } if (o.isInstancedMesh) o.dispose(); }); this.noise?.dispose(); this.envRT?.dispose(); this.carRT?.dispose(); this.sunLight?.shadow?.map?.dispose(); if (--ALIVE === 0) { dropSurfaces(); dropSheets(); dropLeaves(); } // some 150 MB that no other track needs
+    if (this.gone) return; this.gone = true; OPEN.x = 1; this.shade?.dispose(); this.camp?.dispose?.(); this.lgT.value?.dispose(); this.plans?.dispose(); this.rubber?.dispose(); this.group.traverse((o) => { o.geometry?.dispose(); const m = o.material; for (const q of Array.isArray(m) ? m : m ? [m] : []) { for (const k in q) if (q[k]?.isTexture && !q[k].userData.keep) q[k].dispose(); q.dispose(); } if (o.isInstancedMesh) o.dispose(); }); this.noise?.dispose(); this.envRT?.dispose(); this.carRT?.dispose(); this.sunLight?.shadow?.map?.dispose(); if (--ALIVE === 0) { dropSurfaces(); dropSheets(); dropLeaves(); } // some 150 MB that no other track needs
   }
 }

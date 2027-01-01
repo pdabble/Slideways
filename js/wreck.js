@@ -20,7 +20,7 @@ export class Wreck {
   static free = 2.5; // milliseconds a frame for bending panels, all cars together
   constructor(model, meshes) {
     this.m = model; this.list = meshes.map((o) => ({ o, g: o.geometry, parts: o.geometry.userData.parts || {}, ix: o.geometry.index.array.slice(), wait: [], skin: o === model.bodyMesh }));
-    this.bent = [0, 0, 0, 0]; this.steam = 0; this.i = 0; this.dmg = null; this.parts = {}; this.due = false; this.touched = false; this.fresh = []; this.loose = []; this.last = -1e9; this.far = new THREE.Group(); this.seed = (model.spec.number || 1) * 3.7;
+    this.bent = [0, 0, 0, 0]; this.steam = 0; this.i = 0; this.dmg = null; this.parts = {}; this.due = false; this.touched = false; this.fresh = []; this.knocks = []; this.loose = []; this.last = -1e9; this.far = new THREE.Group(); this.seed = (model.spec.number || 1) * 3.7;
   }
   // keep the unhurt shape, and work out where the metal likes to fold. One mesh a call, so nothing stutters.
   warm() { const q = this.list.find((p) => !p.p0); if (q) this.#base(q); return !!q; }
@@ -36,7 +36,7 @@ export class Wreck {
   }
   // time t of the session (or of its replay)
   show(dmg, t, car) {
-    const E = dmg?.events, near = t >= this.last && t - this.last < 0.6; this.last = t; this.fresh.length = 0; if (dmg !== this.dmg || (this.i > 0 && E[this.i - 1].t > t + 1e-6)) { this.clear(); this.dmg = dmg; } if (!E) return;
+    const E = dmg?.events, near = t >= this.last && t - this.last < 0.6; this.last = t; this.near = near; this.fresh.length = this.knocks.length = 0; if (dmg !== this.dmg || (this.i > 0 && E[this.i - 1].t > t + 1e-6)) { this.clear(); this.dmg = dmg; } if (!E) return;
     while (this.i < E.length && E[this.i].t <= t + 1e-6) { const e = E[this.i]; if (near && this.due && e.k === 'p') break; /* first finish bending what it hangs on, a few frames at most */ this.i++; this.#apply(e); if (near) this.fresh.push(e); } this.#bend(!near);
     this.loose.length = 0; for (const id in this.parts) if (this.parts[id]) this.#move(id, this.parts[id], t, car);
   }
@@ -89,8 +89,13 @@ export class Wreck {
       else { const l = id === 'skirtL' ? 1 : -1; c.set(l * 0.84, 0.21, -0.72); rx = 0.075 + 0.012 * j * w; ry = l * (0.045 + 0.02 * w); }
       if (PARTS[id].drag) this.loose.push(id === 'nose' ? [S.zf, -s * 0.6] : id === 'tail' ? [S.zr - 0.1, -s * 0.6] : [0.75, c.x]); g.position.copy(c); p.hold.position.copy(c).negate(); g.rotation.set(rx * k, ry * k, rz * k); return;
     }
+    if (p.of !== e) { p.of = e; p.k = 0; } this.#touch(id, p, e.path, u);
     const q = e.path, L = q[q.length - 1], fly = L[8] ? L[0] : pathEnd(q), at = place(q, u, this.pt ||= [0, 0, 0]), f = clamp(u / Math.max(0.05, fly), 0, 1), z = 1 - (1 - f) ** 1.5, D = PARTS[id], s = Math.sin(e.yaw), c = Math.cos(e.yaw), b = 1 - step(0, 0.3, u), dx = p.mid.x - D.at[0], dy = p.mid.y - D.at[1], dz = p.mid.z - D.at[2]; // it leaves from where it really sat
     g.position.set(at[0] + (dx * c + dz * s) * b, at[1] + dy * b + (p.half - D.size - 0.015) * z, at[2] + (dz * c - dx * s) * b); g.rotation.set((e.turns * 2 + e.flip) * Math.PI * z, e.yaw + e.end * z, Math.sin(f * 9 + e.ax) * 0.5 * (1 - f)); if (e.tilt && f > 0) { this.qt ||= new THREE.Quaternion(); g.quaternion.premultiply(this.qt.setFromUnitVectors(UP, V(-e.tilt[0] * z, 1, -e.tilt[1] * z).normalize())); }
+  }
+  // which bounce it has got to; every new one is a knock to be heard. dn: how fast it came down, h: how fast it was going along, slide: seconds it scrapes on after that
+  #touch(id, p, q, u) {
+    let k = 0; while (k + 1 < q.length && q[k + 1][0] <= u) k++; const L = q[k]; if (k === q.length - 1 && !L[8] && L[7] > 0 && u >= L[0] + L[7]) k++; if (this.near) for (let j = p.k + 1; j <= k; j++) { const a = q[j - 1], b = q[j], at = b || place(q, 99, [0, 0, 0]), o = b ? 1 : 0, dn = a[8] ? 0 : Math.max(0, 9.81 * a[7] - a[5]), slide = b?.[8] ? b[7] : 0; if (dn > 0.5 || slide) this.knocks.push({ id, x: at[o], y: at[o + 1], z: at[o + 2], dn, h: Math.hypot(a[4], a[6]), v: b ? Math.hypot(b[4], b[6]) : 0, slide, hint: p.e.hint }); } p.k = k;
   }
   // share of the lamps that still shine ahead
   get lit() { const u = this.m.uLamp.value, row = this.m.spec.parts?.includes('pod') ? 2 : 0; return (u[0] + u[1] + u[4] * row) / (2 + row); }

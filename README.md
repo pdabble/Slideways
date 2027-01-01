@@ -29,6 +29,7 @@ Then open http://localhost:8000. Modules do not load from a `file://` address.
 | `js/town.js` | The night town: houses, church, market, Christmas lights. |
 | `js/bielsko.js`, `js/bielsko-map.js` | The old town of Bielsko-Biała: houses raised from their real outlines, the church, the Luther monument, the square; and the map itself. |
 | `js/street.js`, `js/jabalia-map.js` | The street circuit in Jabalia: light, ground, road, concrete walls, cameras, echo; and the map it is made from. |
+| `js/rubber.js`, `js/jabalia-rubber.js` | The rubbered-in racing line of Jabalia: the painter, and the five laps it paints from. |
 | `js/camp.js`, `js/camp-life.js` | Its houses, roofs, shops, market and schools; and what lives there: people one by one, trees, washing, awnings, cables, parked cars, kites, the pond. |
 | `js/camp-mat.js`, `js/camp-tex.js`, `js/surfaces.js` | How those houses are drawn in few draw calls; pictures of windows, shop fronts, signs and wall paintings; close-up tiles of asphalt, pavers, sand and block walls. |
 | `js/neon.js`, `js/neon-map.js` | The neon city: light, wet ground, puddles, walls, sky; and the plan of its river, ramps and bridges. |
@@ -46,7 +47,9 @@ Then open http://localhost:8000. Modules do not load from a `file://` address.
 | `js/exhaust.js` | Exhaust flames and the blue cone under load. |
 | `js/input.js`, `js/ui.js`, `js/audio.js` | Keyboard, pad, wheel, touch; menus and calibration; sound. |
 | `js/engine-sound.js` | The V6, the turbo, the straight-six and the high-revving four, rendered from firing pulses while the game loads. |
+| `js/crash-sound.js` | Bodywork cracking, landing, scraping along and being run over. |
 | `tools/maps.mjs`, `tools/laps.mjs` | Node checks: track layout; AI lap times, and AI times for the run. |
+| `tools/rubber.mjs` | Drives the five cars round a track on slicks and writes down where each tyre scrubbed (`node tools/rubber.mjs jabalia js/jabalia-rubber.js`). Run it again if the lap changes. |
 
 ## Graphics levels
 
@@ -102,6 +105,10 @@ Rain tyres are as wide as the slicks, with deep grooves. In Formula 1 full wets 
 ## Engine sound
 
 `ENGINES` in `js/engine-sound.js` sets the share of each octave (`loud`, `shut`), taken from the sound of the onboard recordings below, and how strongly single bangs are felt (`grit`), which is the rasp.
+
+## Crash sound
+
+Racing silhouettes wear [fibreglass or carbon bodywork](https://ligierautomotive.com/en/consultancy/racing/), and [how fast a knock dies away](https://www.cs.ubc.ca/labs/lci/papers/docs2000/pai-KlaPai00.pdf) is a strong cue to what was struck. So nothing in `js/crash-sound.js` rings: a part cracks and tears off, slaps down at each bounce with the speed it really lands at, scrapes until it stops, and gets a heavier blow when a car runs into it. Snow and sand muffle all of this. Impacts go past the main mix in `js/audio.js`, and everything else ducks under them for about a tenth of a second.
 
 ## Real figures and estimates
 
@@ -176,6 +183,10 @@ Real:
 Changed for racing: some house fronts stand a little further back and a few houses in the way are missing, so that a wall and a pavement fit; the slopes are steeper than they are.
 
 Invented: how many storeys most houses have, their colours, windows and roofs, every shop and sign, the trees and the people. Each corner has houses and blocks in a colour of its own, so that drivers know where they are. Names from the map are left out on purpose, and so are flags, slogans and anything of war.
+
+### The racing line
+
+The dark line on the road comes from the physics. `tools/rubber.mjs` records where each tyre of the five cars runs on a lap and how much energy it scrubs off per metre. `js/rubber.js` then lays down 84 laps a little beside each other, so braking zones, corners and exits turn black and the straights stay grey; the hardest slides leave single marks, and so do standing starts on the grid. On the gravel the same data shows as packed ruts. It is only for the eye: grip is the same as before.
 
 ## The neon city, Canal Néon
 

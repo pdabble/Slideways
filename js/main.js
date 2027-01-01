@@ -30,6 +30,7 @@ import { FLAME } from './exhaust.js';
 import { BankPast } from './snowbank.js';
 import { Wreck } from './wreck.js';
 import { PARTS, LAMPS } from './damage.js';
+const SOFT = { ice: 0.35, blue: 0.3, snow: 1, piste: 1, slush: 1, mud: 1, sand: 0.9, gravel: 0.4, grit: 0.35 }; // how much the ground swallows of a knock; roads nothing
 import { SETS, topSpeed } from './gearing.js';
 import { TYRES, fitted } from './tyres.js';
 import { Arrival } from './arrival.js';
@@ -156,7 +157,7 @@ const app = {
     const [n, g] = r.lights(), key = n + (g ? 9 : 0); if (key !== this.lightKey) { this.lightKey = key; this.world.lights(n, g); } this.rui.update(r, dt); document.body.classList.toggle('watching', $('replay').classList.contains('idle'));
   },
   drawReplay() {
-    const r = this.rp, dt = this.rdt || 0; if (dt > 0) r.bank.seek(r.t); const f = r.focus, c = f.car, cam = this.cam, w = this.world; this.harm(r.entries, r.t, f, r.playing); for (const e of r.entries) { e.model.pose(e.car); e.model.uSnow.value = w.grime(r.t, e.prog); }
+    const r = this.rp, dt = this.rdt || 0; if (dt > 0) r.bank.seek(r.t); const f = r.focus, c = f.car, cam = this.cam, w = this.world; this.sound.pace = r.speed; this.harm(r.entries, r.t, f, r.playing); for (const e of r.entries) { e.model.pose(e.car); e.model.uSnow.value = w.grime(r.t, e.prog); }
     const shot = this.dirs.film(dt, r.t, f, r.cam), type = shot.type, ck = type === 'cockpit' && f.isPlayer; if (ck !== this.inside.group.visible) this.insideView(ck); if (type === 'chase' || type === 'cockpit') { if (this.dirs.fresh) { this.rig.fresh = true; this.dirs.fresh = false; } this.rig.update(Math.max(dt, 0.0001), c, f.model, r.track, { x: 0 }, ck ? 'cockpit' : type === 'chase' ? 'chase' : 'bonnet', this.inside); }
     if (dt > 0) for (const e of r.entries) this.fx.car(e.car, dt, cam, ck && e.isPlayer); this.fx.update(dt, this.hpx, cam.fov);
     if (this.fx.vol) { const P = r.player; cam.updateMatrixWorld(); this.fx.sort(cam); P.model.inner.updateWorldMatrix(true, false); this.fx.beam(P.model.inner.matrixWorld, this.beam ? (this.night ? 1.5 : 0.35) * this.lit : 0, ck); }
@@ -166,10 +167,16 @@ const app = {
   // damage as it stands at time t, on every car; what breaks this very moment also splinters and makes a noise
   harm(list, t, me, live) {
     Wreck.free = 2.5; const cam = this.cam.position; let warm = 0; for (const e of list) { const c = e.car, D = e.dmg || c.dmg, w = e.model.wreck; if (!D) { c.steam = 0; c.loose = null; continue; } if (!warm && w.warm()) warm = 1; w.show(D, t, c); c.steam = w.steam; c.loose = w.loose;
-      if (live) for (const q of w.fresh) { const v = e === me ? 1 : 1 / (1 + (Math.max(0, Math.hypot(c.x - cam.x, c.z - cam.z) - 3) / 9) ** 1.7); if (v < 0.03) continue; const S = this.sound, F = this.fx;
+      if (live) this.pieces(e, w, me); if (live) for (const q of w.fresh) { if (q.k === 'p' && q.hit) continue; const v = e === me ? 1 : 1 / (1 + (Math.max(0, Math.hypot(c.x - cam.x, c.z - cam.z) - 3) / 9) ** 1.7); if (v < 0.03) continue; const S = this.sound, F = this.fx;
         if (q.k === 'd') { S.crunch(q.E, v); if (q.E > 1500) F.bits(c, q.z, q.x, q.y, Math.min(16, q.E / 900), 2 + Math.sqrt(q.E) / 45, false); } else if (q.k === 'l') { const [x, z] = LAMPS[q.i]; S.shatter(v * 0.7); F.bits(c, z + Math.sign(z) * 0.1, x, 0.66, 16, 3, true); } else if (q.k === 'g') { S.shatter(v); F.bits(c, q.z, q.x, q.y, q.i ? 34 : 14, 2.2, true); }
-        else if (q.k === 'p') { const P = PARTS[q.id].at; S.clank(v * (q.st === 2 ? 1 : 0.5)); F.bits(c, P[2], P[0], P[1], q.st === 2 ? 12 : 5, 3, false); } } }
+        else if (q.k === 'p') { const P = PARTS[q.id].at; S.tearOff(q.id, q.st === 2, v, 0); F.bits(c, P[2], P[0], P[1], q.st === 2 ? 12 : 5, 3, false); } } }
     const P = list.find((e) => e.isPlayer), k = this.lit = P ? 0.22 + 0.78 * P.model.wreck.lit : 1; if (this.beam) this.beam.intensity = this.beam.userData.I * k * (1 - 0.45 * Math.min(1, LAMP.y / 1.2)); // dipped beam in a lit street
+  },
+  // loose parts that land, slide or get hit are heard where they are, not where their car is
+  pieces(e, w, me) {
+    const S = this.sound, F = this.fx, t = this.world.track, C = this.cam, m = C.matrixWorld.elements, near = (x, z) => { const dx = x - C.position.x, dz = z - C.position.z, d = Math.hypot(dx, dz); return [1 / (1 + (Math.max(0, d - 4) / 10) ** 1.6), Math.max(-0.8, Math.min(0.8, (dx * m[0] + dz * m[2]) / Math.max(d, 4)))]; };
+    for (const q of w.fresh) if (q.k === 'p' && q.hit) { const [, x, y, z, vx, , vz] = q.path[0], [v, pan] = near(x, z); S.still((w.key ||= `${Math.random()}`) + q.id); if (v < 0.03) continue; S.strike(q.id, q.hit, v, pan); F.chips(x, y, z, vx, vz, Math.min(18, 4 + q.hit * 0.6), 1.5 + q.hit * 0.08); }
+    for (const q of w.knocks) { const [v, pan] = near(q.x, q.z); if (v < 0.03) continue; const p = t.project(q.x, q.z, q.hint, this.pp ||= {}), soft = !t.def.street && Math.abs(p.d) > t.w[p.i] ? 1 : SOFT[t.mix ? t.mainGround(p.i) : 'ice'] ?? 0; if (q.dn > 0.5) S.land(q.id, q.dn, q.h, soft, v, pan); if (q.slide > 0.15) S.slide((w.key ||= `${Math.random()}`) + q.id, q.id, q.v, q.slide, soft, v, pan); if (q.dn > 2.5 && soft < 0.9) F.chips(q.x, q.y, q.z, 0, 0, Math.min(8, q.dn * 1.2), 1.6); }
   },
   // silhouette cars that are small on the screen are drawn from fewer pieces
   sizes() { const p = this.cam.position, h = this.hpx / Math.tan(this.cam.fov * Math.PI / 360) * 2; for (const m of this.models || []) if (m.detail) { const l = h / Math.max(1, Math.hypot(m.root.position.x - p.x, m.body.position.y + 0.7 - p.y, m.root.position.z - p.z)); /* pixels a car is long */ m.detail(l < (this.Q.fine ? 230 : 420) * (m.level ? 1.15 : 1) ? 1 : 0); } },
@@ -195,7 +202,7 @@ const app = {
   draw(dt) {
     FLAME.gain = this.composer ? 1 : 0.42; const cam = this.cam, w = this.world; FLAME.low = w.track?.open ? 0.25 + 0.4 * w.w : 1; const r = this.renderer, F = this.rp ? this.rp.focus : this.ses?.player; if (this.rp) this.drawReplay(); else if (this.state === 'menu' || !this.ses) { const m = this.models[0]; if (!m) return; this.rig.showroom(dt, m, this.t, innerWidth > 900); w.focus(m.root.position.x, m.body.position.y, m.root.position.z); }
     else {
-      const s = this.ses, P = s.player, c = P.car, still = this.state === 'pause'; this.harm(s.entries, s.t, P, !still); for (const e of s.entries) { e.model.pose(e.car); e.model.uSnow.value = w.grime(s.t, e.prog); } this.runGhost(P.lapT); const look = { x: this.input.look.x }; if (KEYBACK(this.input)) look.x = 2.05; this.rig.update(still ? 0.0001 : dt, c, P.model, s.track, this.fly ? { x: 0 } : look, this.view, this.inside);
+      const s = this.ses, P = s.player, c = P.car, still = this.state === 'pause'; this.sound.pace = 1; this.harm(s.entries, s.t, P, !still); for (const e of s.entries) { e.model.pose(e.car); e.model.uSnow.value = w.grime(s.t, e.prog); } this.runGhost(P.lapT); const look = { x: this.input.look.x }; if (KEYBACK(this.input)) look.x = 2.05; this.rig.update(still ? 0.0001 : dt, c, P.model, s.track, this.fly ? { x: 0 } : look, this.view, this.inside);
       if (this.fly) { const F = this.fly, S = this.seat, was = F.inside; S.pos.copy(cam.position); S.quat.copy(cam.quaternion); S.fov = cam.fov; if (!F.film(still ? 0 : dt, cam)) this.land(); else if (F.inside && !was) { const r = this.rig.fresh; this.insideView(true); this.rig.fresh = r; } this.ui.introTick(F); }
       const ck = this.view === 'cockpit' && !(this.fly && !this.fly.inside);
       if (!still) { if (!this.fly) for (const e of s.entries) this.fx.car(e.car, dt, cam, e.isPlayer && ck); this.fx.update(dt, this.hpx, cam.fov); }
